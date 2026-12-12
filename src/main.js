@@ -1,0 +1,391 @@
+import { images, clamp } from './draw.js'
+import { grid } from './night.js'
+import { Race, DT, format, FINISH } from './race.js'
+import { zone, features, splits } from './course.js'
+import { rewards } from './scenery.js'
+import { bindInputs } from './input.js'
+import { World } from './world.js'
+import { Sound } from './audio.js'
+import { Platform } from './platform.js'
+
+const $ = (id) => document.getElementById(id)
+const game = $('game'),
+  screen = $('world'),
+  ctx = screen.getContext('2d', { alpha: false })
+const sound = new Sound(),
+  platform = new Platform(game)
+let scene,
+  art,
+  world,
+  race,
+  mode = 'home',
+  previous,
+  frame = 0,
+  last = 0,
+  acc = 0,
+  clock = 0,
+  slow = 0
+let remaining = 0,
+  view = -1,
+  ready = false,
+  lastJudged = null
+const text = (id, value) => {
+  const el = $(id)
+  if (el.textContent !== String(value)) el.textContent = value
+}
+const show = (id, value) => {
+  $(id).hidden = !value
+}
+const active = () => mode === 'playing' || mode === 'count'
+function recordText() {
+  text('best', isFinite(platform.best) ? '最佳纪录  ' + format(platform.best) : '')
+}
+platform.init().then(recordText)
+function resize() {
+  if (!art) return
+  const ratio = game.clientWidth / game.clientHeight
+  if (!(ratio > 0 && isFinite(ratio))) return
+  const h = mode === 'home' || mode === 'help' ? 360 : Math.max(432, Math.ceil(213 / ratio))
+  const w = Math.max(1, Math.round(h * ratio))
+  if (!scene || screen.width !== w || screen.height !== h) {
+    screen.width = w
+    screen.height = h
+    ctx.imageSmoothingEnabled = false
+    if (h === 360) {
+      scene = grid(art, w, h)
+      scene(ctx, clock)
+    } else if (race) world.draw(ctx, race)
+  }
+  platform.layout()
+}
+function stop() {
+  if (frame) cancelAnimationFrame(frame)
+  frame = 0
+  last = 0
+  acc = 0
+}
+function request() {
+  if (scene && !frame && !document.hidden && (active() || mode === 'home'))
+    frame = requestAnimationFrame(loop)
+}
+function setMode(next) {
+  mode = next
+  game.dataset.mode = mode
+  show('home', mode === 'home' || mode === 'help')
+  show('race', !!race && mode !== 'home' && mode !== 'help' && mode !== 'finish')
+  show('help', mode === 'home')
+  show('pause', active())
+  show('dialog', mode === 'help' || mode === 'paused' || mode === 'finish')
+  show('report', mode === 'finish')
+  show('rules', mode === 'help')
+  show('back', mode !== 'help')
+  if (mode === 'home') recordText()
+  resize()
+  request()
+}
+function start() {
+  if (!ready) return
+  stop()
+  world.reset()
+  race = new Race()
+  race.view = view
+  remaining = 3
+  lastJudged = null
+  clearInputs()
+  slow = 0
+  sound.start()
+  sound.tone(523)
+  setMode('count')
+  hud()
+}
+function pause() {
+  if (!active()) return
+  previous = mode
+  stop()
+  clearInputs()
+  sound.stop()
+  // Retain the corner entry, but never carry a held key across a pause.
+  race.down = false
+  text('heading', '比赛暂停')
+  text('continue', '继续比赛')
+  setMode('paused')
+}
+function finish() {
+  stop()
+  clearInputs()
+  const { win, delta, rank } = race.report()
+  sound.finish(win)
+  const best = race.finish < platform.best
+  platform.record(race.finish)
+  text('heading', win ? '冲线胜利！' : '惜败对手')
+  text('continue', '再来一局')
+  const report = $('report')
+  report.textContent = ''
+  const rankEl = document.createElement('strong')
+  rankEl.textContent = rank
+  report.appendChild(rankEl)
+  const rows = [
+    [best ? '完赛时间 · 新纪录' : '完赛时间', format(race.finish)],
+    [win ? '领先' : '落后', Math.abs(delta).toFixed(2) + ' 秒'],
+    ['完美漂移', race.perfect + ' / 18'],
+    ['最高连击', race.longest + ' ×'],
+    ['最佳纪录', format(platform.best)],
+  ]
+  for (const [label, value] of rows) {
+    const p = document.createElement('p'),
+      b = document.createElement('b')
+    p.textContent = label
+    b.textContent = value
+    p.appendChild(b)
+    report.appendChild(p)
+  }
+  setMode('finish')
+}
+function hud() {
+  const r = race,
+    s = r.player.s,
+    diff = r.bot.s - s
+  text('speed', Math.round(r.player.speed * 3.6))
+  text('stage', zone(s).name + ' · ' + Math.min(18, r.index + 1) + '/18')
+  text(
+    'gap',
+    Math.abs(diff) < 0.2
+      ? '并驾齐驱'
+      : (diff > 0 ? '落后 ' : '领先 ') + Math.abs(diff).toFixed(1) + ' m',
+  )
+  text('timer', format(r.time))
+  $('fill').style.width = clamp(s / FINISH) * 100 + '%'
+  $('rival').style.left = clamp(r.bot.s / FINISH) * 100 + '%'
+  const turn = r.turn,
+    eta = r.eta,
+    drift = r.entry !== null
+  show('call', !!turn && (eta < 1.75 || drift || r.down))
+  if (turn) {
+    const now = eta <= 0.24,
+      dir = turn.dir * view
+    $('call').className = now ? 'now' : ''
+    const direction = dir < 0 ? 'left' : 'right'
+    if ($('call').dataset.dir !== direction) $('call').dataset.dir = direction
+    text('turn', dir < 0 ? '◀ 向左' : '向右 ▶')
+    text(
+      'guide',
+      drift
+        ? !r.down
+          ? '继续漂移'
+          : now
+            ? '松开！'
+            : r.steer === turn.dir
+              ? '保持漂移'
+              : '按住方向'
+        : r.down
+          ? '先松开'
+          : now
+            ? '漂移！'
+            : '准备入弯',
+    )
+    $('bar').firstChild.style.transform = 'scaleX(' + clamp(1 - eta / (drift ? 3.3 : 1.75)) + ')'
+  }
+  const feature = features[r.player.cursor]
+  if ($('call').hidden && feature && feature.s - s < 115 && s > 0) {
+    const fork = splits.find((f) => feature.s === f.start + 65)
+    const side = feature.side * view
+    show('call', true)
+    $('call').className = 'feature'
+    text('turn', fork ? '分岔' : side < 0 ? '◀ 左侧' : side > 0 ? '右侧 ▶' : '前方')
+    text(
+      'guide',
+      fork
+        ? side < 0
+          ? '左加速 · 右集氮'
+          : '左集氮 · 右加速'
+        : feature.kind === 'charge'
+          ? '补充氮气'
+          : feature.kind === 'jump'
+            ? '飞跃跳台'
+            : '加速带',
+    )
+    $('bar').firstChild.style.transform = 'scaleX(' + clamp(1 - (feature.s - s) / 115) + ')'
+  }
+  $('nitro').classList.toggle('full', r.charge >= 1)
+  $('nitro').classList.toggle('active', r.nitro > 0)
+  $('nitro').querySelector('i').style.transform =
+    'scaleX(' + (r.nitro > 0 ? r.nitro / 2.15 : r.charge) + ')'
+  text(
+    'charge',
+    r.nitro > 0 ? '喷射中' : r.charge >= 1 ? '氮气喷射' : '氮气 ' + Math.floor(r.charge * 100) + '%',
+  )
+  text('drift', drift && eta <= 0.24 ? '松开' : '漂移')
+  const result = r.last && r.time - r.last.time < 1.15
+  const countdown = remaining > 0 || r.time < 0.8
+  $('signal').className = countdown ? 'count' : ''
+  text('signal', countdown ? (remaining > 0 ? Math.ceil(remaining) : 'GO!') : result ? r.last.grade : '')
+  $('signal').style.color = result && r.last.grade === 'MISS' ? '#ff706a' : '#ffdc4b'
+  text('combo', result ? (r.combo > 1 ? r.combo + ' COMBO' : r.last.hint) : '')
+  if (!countdown && r.impact > 0.36) {
+    text('signal', '擦墙！')
+    text('combo', '转向回正')
+    $('signal').style.color = '#ff8560'
+  } else if (!countdown && r.nitro > 0 && !result) {
+    text('signal', 'NITRO')
+    $('signal').style.color = '#65faff'
+  }
+  if (!countdown && r.impact < 0.36 && r.pickup && r.time - r.pickup.time < 0.78) {
+    const reward = rewards[r.pickup.kind]
+    text('signal', reward.name)
+    text('combo', '')
+    $('signal').style.color = reward.edge
+    if (!r.pickup.played) {
+      sound.tone(r.pickup.kind === 'jump' ? 340 : 660, 0.35, 0.06, 'triangle', 0, 1180)
+      r.pickup.played = true
+    }
+  }
+  if (r.last !== lastJudged) {
+    lastJudged = r.last
+    const f = r.last.grade === 'MISS' ? 125 : r.last.grade === 'PERFECT' ? 988 : 659
+    sound.tone(f, 0.2)
+    if (r.last.grade === 'PERFECT') sound.tone(1318, 0.25, 0.05, 'square', 0.09)
+  }
+}
+function loop(t) {
+  frame = 0
+  if (document.hidden) return
+  const dt = last ? Math.min(0.25, (t - last) / 1000) : 0
+  if (mode === 'home' && last && dt < 0.041) {
+    request()
+    return
+  }
+  last = t
+  clock += dt
+  if (mode === 'home') scene(ctx, clock)
+  else if (active()) {
+    slow = clamp(slow + (dt > 0.03 ? 1 : -0.2), 0, 50)
+    if (slow > 27) world.low = true
+    if (slow < 3) world.low = false
+    acc += dt
+    while (acc >= DT && !race.finish) {
+      acc -= DT
+      if (mode === 'count') {
+        const n = Math.ceil(remaining)
+        remaining = Math.max(0, remaining - DT)
+        if (Math.ceil(remaining) !== n) sound.tone(remaining ? 523 : 1046, remaining ? 0.15 : 0.4)
+        if (!remaining) setMode('playing')
+      } else race.tick()
+    }
+    world.draw(ctx, race)
+    hud()
+    sound.update(race, mode === 'playing')
+    if (race.finish) finish()
+  }
+  request()
+}
+function switchView() {
+  view *= -1
+  game.dataset.view = view < 0 ? 'down' : 'up'
+  text('view', view < 0 ? '↓ 向下' : '↑ 向上')
+  if (race) {
+    race.view = view
+    race.steer *= -1
+    world.draw(ctx, race)
+    hud()
+  }
+}
+game.dataset.view = 'down'
+$('view').addEventListener('click', switchView)
+const clearInputs = bindInputs($('control'), (input) => {
+  if (!race || !active()) return
+  race.steer = input.steer * view
+  if (input.cancel) return
+  if (mode === 'playing') {
+    if (input.drift && !race.down) race.press()
+    if (!input.drift && race.down) race.release()
+    if (input.spray) race.spray()
+    hud()
+  }
+})
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault()
+    if (e.repeat) return
+    if (mode === 'home') start()
+    else if (mode === 'paused' || mode === 'finish') $('continue').click()
+  }
+  if (e.code === 'KeyV' && !e.repeat && (active() || mode === 'home')) switchView()
+  if (e.code === 'Escape' && !e.repeat) {
+    if (active()) pause()
+    else if (mode === 'help' || mode === 'paused') $('continue').click()
+  }
+})
+$('audio').addEventListener('click', () => {
+  sound.toggle(active())
+  $('audio').classList.toggle('muted', sound.muted)
+  $('audio').setAttribute('aria-label', sound.muted ? '开启声音' : '静音')
+})
+$('start').addEventListener('click', () => {
+  if (ready) start()
+  else boot()
+})
+$('pause').addEventListener('click', pause)
+$('help').addEventListener('click', () => {
+  stop()
+  text('heading', '漂移指南')
+  text('continue', '知道了')
+  setMode('help')
+})
+$('continue').addEventListener('click', () => {
+  if (mode === 'paused') {
+    sound.start()
+    setMode(previous)
+    hud()
+  } else if (mode === 'finish') start()
+  else setMode('home')
+})
+$('back').addEventListener('click', () => {
+  stop()
+  sound.stop()
+  race = null
+  setMode('home')
+})
+window.addEventListener('resize', resize)
+window.addEventListener('blur', pause)
+function hide() {
+  pause()
+  stop()
+  sound.stop()
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hide()
+  else request()
+})
+window.addEventListener('pagehide', hide)
+window.addEventListener('pageshow', request)
+async function boot() {
+  const button = $('start'),
+    span = button.querySelector('span')
+  button.disabled = true
+  span.textContent = '准备中'
+  try {
+    art = await images(['sun-grid', 'snow-grid'])
+    resize()
+    request()
+    const stacks = await images([
+      'sun',
+      'snow',
+      'sun0',
+      'sun1',
+      'sun2',
+      'sun3',
+      'snow0',
+      'snow1',
+      'snow2',
+      'snow3',
+    ])
+    world = new World(stacks)
+    ready = true
+    span.textContent = '开始挑战'
+  } catch (e) {
+    console.error(e)
+    span.textContent = '重新加载'
+  }
+  button.disabled = false
+}
+boot()

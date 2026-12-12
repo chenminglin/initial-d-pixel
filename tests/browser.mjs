@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import { chromium, webkit } from 'playwright'
+import { existsSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { homedir } from 'node:os'
+
+const localWebkit = homedir() + '/Library/Caches/ms-playwright/webkit-2336/pw_run.sh'
+for (const engine of process.env.WEBKIT_ONLY ? [webkit] : [chromium, webkit]) {
+  const name = engine.name()
+  const browser = await engine.launch(
+    engine === webkit && !existsSync(webkit.executablePath()) && existsSync(localWebkit)
+      ? { executablePath: localWebkit }
+      : {},
+  )
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      offline: engine === chromium,
+    })
+    const errors = []
+    page.on('pageerror', (e) => {
+      console.error(e)
+      errors.push(e.message)
+    })
+    page.on('console', (m) => {
+      if (m.type() === 'error') console.error(m.text())
+    })
+    page.on('request', (r) => {
+      if (!r.url().startsWith('file:')) errors.push(r.url())
+    })
+    // Advance a controlled rendering clock, without changing game code or grading.
+    await page.addInitScript((mock) => {
+      let frame = 0,
+        t = 100,
+        calls = new Map()
+      window.requestAnimationFrame = (cb) => {
+        calls.set(++frame, cb)
+        return frame
+      }
+      window.cancelAnimationFrame = (id) => calls.delete(id)
+      window.step = (dt = 125) => {
+        t += dt
+        const batch = [...calls.values()]
+        calls.clear()
+        if (batch.length > 1) throw Error('duplicate frame')
+        for (const f of batch) f(t)
+      }
+      if (mock)
+        window.xhs = {
+          launchOptions: { miniToolEnv: { buildVersion: '9550001' } },
+          miniTool: {
+            getWindowInfo: async () => ({
+              safeArea: { top: 24 },
+              menuButtons: { capsule: { width: 94, bottom: 52 } },
+            }),
+            getStorage: async () => ({ data: '' }),
+            setStorage: async ({ data }) => {
+              window.stored = JSON.parse(data)
+              return { errMsg: 'setStorage:ok' }
+            },
+          },
+        }
+    }, engine === webkit)
+    await page.goto(pathToFileURL('dist-minitool/index.html').href)
+    await page.waitForFunction(() => !document.querySelector('#start').disabled, null, {
+      polling: 25,
+      timeout: 5000,
+    })
+    const click = (id) => page.evaluate((id) => document.getElementById(id).click(), id)
+    const mode = () => page.locator('main').getAttribute('data-mode')
+    const shot = (id) => page.screenshot({ path: 'checks/' + name + '-' + id + '.png', timeout: 5000 })
+    await page.evaluate(() => window.step())
+    await shot('home')
+    assert.equal(await page.locator('#game').getAttribute('data-view'), 'down')
+    await click('view')
+    assert.equal(await page.locator('#game').getAttribute('data-view'), 'up')
+    if (engine === chromium) await click('view')
+    await click('help')
+    assert.equal(await mode(), 'help')
+    await click('continue')
+    await click('audio')
+    await click('start')
+    await shot('grid')
+    await page.evaluate(() => {
+      for (let i = 0; i < 40; i++) window.step()
+    })
+    await click('pause')
+    assert.equal(await mode(), 'paused')
+    const frozen = await page.locator('#timer').innerText()
+    await page.evaluate(() => window.step(20000))
+    assert.equal(await page.locator('#timer').innerText(), frozen)
+    await click('continue')
+    await page.evaluate(() => {
+      window.step()
+      window.dispatchEvent(new Event('pagehide'))
+      window.dispatchEvent(new Event('pageshow'))
+    })
+    assert.equal(await mode(), 'paused')
+    await click('continue')
+    async function drive(to, control = true) {
+      return page.evaluate(
+        ({ to, control }) => {
+          const el = (id) => document.getElementById(id)
+          const key = (code, pressed) =>
+            window.dispatchEvent(new KeyboardEvent(pressed ? 'keydown' : 'keyup', { code }))
+          for (let i = 0; i < to && el('game').dataset.mode !== 'finish'; i++) {
+            window.step()
+            if (!control || el('call').hidden || !el('call').classList.contains('now')) continue
+            const pressed = el('guide').textContent === '漂移！'
+            const dir = el('call').dataset.dir === 'left' ? 'ArrowLeft' : 'ArrowRight'
+            key(dir, pressed)
+            key('Space', pressed)
+            if (!pressed && el('nitro').classList.contains('full')) {
+              key('KeyX', true)
+              key('KeyX', false)
+            }
+          }
+          return el('timer').textContent
+        },
+        { to, control },
+      )
+    }
+    await drive(31)
+    await shot('racing')
+    await drive(12)
+    await shot('boost')
+    await drive(26)
+    await shot('nitro')
+    await drive(8)
+    await shot('fork')
+    await drive(297)
+    await shot('tunnel')
+    await drive(264)
+    await shot('bend')
+    await drive(480)
+    assert.equal(await mode(), 'finish')
+    const win = await page.locator('#report').innerText()
+    assert.match(win, /18 \/ 18/)
+    assert.match(win, /^S/)
+    if (engine === webkit) assert.ok(await page.evaluate(() => window.stored > 85))
+    await shot('win')
+    await click('continue')
+    await drive(1190, false)
+    assert.equal(await mode(), 'finish')
+    assert.match(await page.locator('#report').innerText(), /^C/)
+    await click('back')
+    assert.equal(await mode(), 'home')
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.evaluate(() => window.step())
+    await shot('small')
+    assert.deepEqual(errors, [])
+    console.log(name, browser.version(), 'offline, pause/resume, win/loss, restart OK', win)
+  } finally {
+    await browser.close()
+  }
+}

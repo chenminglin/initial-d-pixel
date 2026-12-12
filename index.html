@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#050b1e">
+  <title>秋名山之战 · AKINA DOWNHILL</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<main id="game" data-mode="home">
+  <canvas id="world" aria-label="秋名山夜间赛道"></canvas>
+  <section id="home">
+    <h1><img src="./art/logo.png" alt="秋名山之战"><img src="./art/sub.png" alt="AKINA DOWNHILL"></h1>
+    <div class="actions">
+      <button class="primary" id="start" disabled><i class="play"></i><span>准备中</span><i class="arrows"></i></button>
+      <p class="tip">左右转向 <b></b> 漂移集氮 <b></b> 出弯喷射</p>
+      <div id="best"></div>
+    </div>
+  </section>
+  <nav>
+    <button id="help" aria-label="玩法说明" class="square">?</button>
+    <button id="view" class="square" aria-label="切换行驶视角">↓ 向下</button>
+    <button id="audio" aria-label="静音" class="square"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 9h4V7h2V5h2V3h3v18h-3v-2H8v-2H6v-2H2z"/><path class="on" d="M15 8h2v2h1v4h-1v2h-2zm3-4h2v2h2v3h1v6h-1v3h-2v2h-2v-3h2V7h-2z"/><path class="off" d="m16 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button id="pause" aria-label="暂停" class="square" hidden>Ⅱ</button>
+  </nav>
+  <section id="race" hidden>
+    <div id="dash">
+      <div class="speed"><strong id="speed">0</strong> KM/H</div>
+      <div id="stage"></div><div class="progress"><div id="fill"></div><i id="rival"></i></div>
+      <div id="gap"></div><div id="timer"></div>
+    </div>
+    <div id="call"><b id="turn"></b><span id="guide"></span><div id="bar"><i></i></div></div>
+    <div id="signal" role="status"></div><div id="combo"></div>
+    <div id="control">
+      <div id="directions">
+        <button data-input id="left" aria-label="向左转向">◀</button>
+        <button data-input id="right" aria-label="向右转向">▶</button>
+      </div>
+      <div id="pedals">
+        <button data-input id="nitro" aria-label="氮气加速"><i></i><span id="charge">氮气 0%</span></button>
+        <button data-input id="drift" aria-label="按住漂移，松开出弯">漂移</button>
+      </div>
+    </div>
+  </section>
+  <section class="veil" id="dialog" hidden>
+    <div class="panel" style="--subtitle:url(./art/sub.png)">
+      <h2 id="heading"></h2>
+      <div id="rules" hidden>
+        <p>自动加速。点「向下 / 向上」切换视角，左右键始终对应屏幕左右。</p>
+        <p><b>01</b> 左手控方向，入弯时同时按住弯道方向和右侧漂移键。</p>
+        <p><b>02</b> 出弯松手触发小喷。氮气满后点「氮气」冲刺。</p>
+        <p><b>03</b> 金色加速，蓝色集氮，粉色跳台。分岔前选好车道。</p>
+        <p><b>04</b> 电脑用 A / D 或方向键转向，空格漂移，X 喷氮，V 切视角。</p>
+      </div>
+      <div id="report" hidden></div>
+      <button class="primary" id="continue"></button>
+      <button id="back">返回起点</button>
+    </div>
+  </section>
+</main>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

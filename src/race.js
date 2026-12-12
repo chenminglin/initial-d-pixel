@@ -1,0 +1,333 @@
+import { clamp, mix, sin, cos, PI, min, max, abs, floor } from './draw.js'
+import { GRID, FINISH, bends, sweep, separation, features } from './course.js'
+export { FINISH, bends }
+export const DT = 1 / 120
+function ease(t) {
+  t = clamp(t)
+  if (t < 0.2) return (t * t) / 0.32
+  if (t > 0.8) return 1 - ((1 - t) * (1 - t)) / 0.32
+  return (t - 0.1) / 0.8
+}
+// Hermite centre-line sampled by arc length. Keep heading unwrapped across hairpins.
+const samples = []
+let x = 0,
+  y = 0,
+  angle = -PI / 2
+for (let m = -200; m <= FINISH + 200; m++) {
+  let heading = -PI / 2 + sweep(m)
+  for (const turn of bends) heading += turn.angle * ease((m - turn.start) / turn.length)
+  if (samples.length) {
+    x += cos((angle + heading) / 2)
+    y += sin((angle + heading) / 2)
+  }
+  samples.push({ x, y, heading })
+  angle = heading
+}
+export function road(s, offset = 0) {
+  s = clamp(s, -199, FINISH + 199)
+  const i = floor(s),
+    a = samples[i + 200],
+    b = samples[i + 201],
+    t = s - i
+  const h = mix(a.heading, b.heading, t),
+    u = t * (1 - t)
+  return {
+    x:
+      mix(a.x, b.x, t) +
+      u * ((1 - t) * cos(a.heading) - t * cos(b.heading) + (2 * t - 1) * (b.x - a.x)) -
+      sin(h) * offset,
+    y:
+      mix(a.y, b.y, t) +
+      u * ((1 - t) * sin(a.heading) - t * sin(b.heading) + (2 * t - 1) * (b.y - a.y)) +
+      cos(h) * offset,
+    h,
+  }
+}
+function curve(s) {
+  for (const b of bends) {
+    if (s < b.start - 35) break
+    if (s < b.end + 13) return b
+  }
+}
+function weight(s, b) {
+  return b ? min(clamp((s - b.start + 35) / 42), clamp((b.end + 13 - s) / 20)) : 0
+}
+// A bounded speed bonus for the following car keeps overtaking possible.
+// No position warps. Beyond the last gate the final sprint is unassisted.
+function draft(gap, s) {
+  return clamp((gap - 4) / 10) * clamp((FINISH - s - 125) / 90)
+}
+// A distant chaser can use a brief burst; both drivers have the same cooldown.
+function chase(car, gap) {
+  car.cooldown = max(0, car.cooldown - DT)
+  if (gap > 22 && !car.cooldown && car.s < FINISH - 245) {
+    car.pad = 1.35
+    car.cooldown = 5
+  }
+}
+function pickups(car) {
+  car.pad = max(0, car.pad - DT)
+  car.flight = max(0, car.flight - DT)
+  while (car.cursor < features.length && car.s >= features[car.cursor].s) {
+    const f = features[car.cursor++]
+    if (car.flight > 0 || (f.side && abs(car.lane - 3 * f.side) > 2.35)) continue
+    if (f.kind === 'jump') car.flight = 0.94
+    if (f.kind === 'turbo') {
+      car.pad = 1.05
+      car.speed = max(58, car.speed)
+    }
+    return f.kind
+  }
+}
+function rivalTick(bot, leader = 0) {
+  const s = bot.s,
+    b = curve(s),
+    w = weight(s, b)
+  chase(bot, leader - s)
+  bot.speed +=
+    clamp(
+      (45.75 +
+        (bot.pad ? 14 : 0) +
+        6.3 * draft(leader - s, s) +
+        0.75 * sin(s * 0.017) -
+        w * (4.6 + abs(b ? b.angle : 0) * 2.85) -
+        bot.speed) *
+        2,
+      -18,
+      23,
+    ) * DT
+  bot.s += bot.speed * DT
+  pickups(bot)
+  const line = 2.17 + 0.32 * sin(s * 0.043) + (b ? b.dir * w * 0.7 : 0)
+  if (abs(leader - s) > 15) bot.side = 0
+  const divided = separation(bot.s) > 0
+  bot.lane = mix(bot.lane, divided ? Math.sign(bot.lane) * 3 : bot.side ? bot.side * 3.35 : line, 6 * DT)
+  bot.slip = b ? b.dir * w * 0.34 : 0
+}
+function opponent() {
+  return { s: GRID, speed: 0, lane: 2.85, slip: 0, side: 0, flight: 0, pad: 0, cursor: 0, cooldown: 0 }
+}
+function crossing(car, time) {
+  return time - (car.s - FINISH) / car.speed
+}
+// Predict a trailing opponent's finish using the same deterministic simulation.
+function rivalTime(bot, time) {
+  const car = { ...bot }
+  let t = time
+  while (car.s < FINISH) {
+    rivalTick(car)
+    t += DT
+  }
+  return crossing(car, t)
+}
+
+export class Race {
+  constructor() {
+    this.player = { ...opponent(), lane: -2.85 }
+    this.pickup = null
+    this.collected = 0
+    this.bot = opponent()
+    this.time = 0
+    this.index = 0
+    this.combo = 0
+    this.longest = 0
+    this.perfect = 0
+    this.steer = 0
+    this.vx = 0
+    this.charge = 0
+    this.nitro = 0
+    this.impact = 0
+    this.hits = 0
+    this.aligned = 0
+    this.scraped = false
+    this.down = false
+    this.entry = null
+    this.boost = 0
+    this.last = null
+    this.finish = 0
+    this.rivalFinish = 0
+  }
+  get turn() {
+    return bends[this.index]
+  }
+  get drifting() {
+    return this.down && this.steer !== 0 && this.player.speed > 10
+  }
+  get eta() {
+    if (!this.turn) return Infinity
+    return (
+      ((this.entry !== null ? this.turn.end : this.turn.start) - this.player.s) /
+      max(10, this.player.speed)
+    )
+  }
+  spray() {
+    if (this.charge < 1 || this.nitro > 0 || this.finish) return
+    this.charge = 0
+    this.nitro = 2.15
+    this.player.speed = max(this.player.speed, 53)
+  }
+  press() {
+    if (this.down || this.finish) return
+    this.down = true
+    if (this.entry === null && this.turn && this.eta <= 1.35) this.entry = this.eta
+  }
+  release() {
+    this.down = false
+    if (this.entry === null) return
+    const error = max(abs(this.entry), abs(this.eta))
+    const coverage = this.aligned / this.turn.length
+    let grade = 'MISS'
+    if (error <= 0.85 && coverage >= 0.18) grade = 'GOOD'
+    if (!this.scraped && error <= 0.58 && coverage >= 0.43) grade = 'GREAT'
+    if (!this.scraped && error <= 0.29 && coverage >= 0.72) grade = 'PERFECT'
+    this.judge(grade)
+  }
+  judge(grade) {
+    const hint =
+      grade !== 'MISS'
+        ? '出弯加速'
+        : this.entry === null
+          ? '弯中按漂移'
+          : this.aligned / this.turn.length < 0.18
+            ? '同时按方向和漂移'
+            : this.eta > 0
+              ? '松手过早'
+              : '松手过晚'
+    this.last = { grade, time: this.time, index: this.index, hint }
+    this.index++
+    this.entry = null
+    this.aligned = 0
+    this.scraped = false
+    if (grade === 'PERFECT') {
+      this.combo++
+      this.perfect++
+      this.longest = max(this.longest, this.combo)
+    } else this.combo = 0
+    if (grade !== 'MISS') {
+      const strength = grade === 'PERFECT' ? 1 : grade === 'GREAT' ? 0.72 : 0.4
+      this.boost = 0.45 + 0.78 * strength + 0.065 * min(5, this.combo)
+      this.player.speed = max(this.player.speed, 42 + 12 * strength)
+      this.charge = min(1, this.charge + 0.55 * strength)
+    }
+  }
+  // Integrate lateral velocity relative to the road. Turning in counteracts
+  // outward slip; steering through a drift progressively tightens the line.
+  drive(p, b, w) {
+    const dir = b ? b.dir : 0,
+      strength = b ? abs(b.angle) : 0
+    const input = this.steer,
+      slide = this.drifting
+    const inBend = b ? clamp((p.s - b.start + 6) / 12) * clamp((b.end + 6 - p.s) / 12) : 0
+    const outward = dir * inBend * (4.8 + strength * 0.8)
+    const grip = slide ? 6 : 11
+    const camber = (sweep(p.s + 1) - sweep(p.s - 1)) * 28 * clamp(p.speed / 46)
+    let lateral = input * (slide ? 7 : 9) - outward - camber
+    if (slide && input === dir) {
+      lateral = mix(lateral, dir * 3.4 - p.lane * 1.6, inBend)
+    }
+    this.vx = mix(this.vx, lateral * clamp(p.speed / 20), DT * grip)
+    const previousSide = p.lane < 0 ? -1 : 1
+    const island = separation(p.s)
+    p.lane += this.vx * DT * (p.flight > 0 ? 0.28 : 1)
+    if (island > 0 && p.lane * previousSide < min(1.14, island)) {
+      p.lane = previousSide * min(1.14, island)
+      this.vx = previousSide * max(0, this.vx * previousSide)
+    }
+    p.slip = mix(p.slip, slide ? input * 0.63 : this.vx * 0.022 + input * 0.075, DT * (slide ? 9 : 12))
+    const edge = 5.22 - abs(p.slip) * 1.3
+    this.impact = max(0, this.impact - DT)
+    if (abs(p.lane) > edge) {
+      const side = Math.sign(p.lane)
+      p.lane = side * edge
+      if (this.impact === 0 && this.vx * side > 1) {
+        this.impact = 0.64
+        this.hits++
+        this.scraped = true
+        this.boost = this.nitro = p.pad = 0
+        p.speed = max(14, p.speed * 0.63)
+        this.vx = -side * 5
+      } else if (this.vx * side > 0) this.vx = 0
+    }
+    if (this.turn && this.eta < -0.85) this.judge('MISS')
+    if (
+      this.entry !== null &&
+      slide &&
+      this.turn === b &&
+      dir === input &&
+      p.s >= b.start &&
+      p.s < b.end
+    ) {
+      this.aligned += p.speed * DT
+    }
+    const turning = dir === input && !!dir
+    if (this.last && this.last.grade !== 'MISS') chase(p, this.bot.s - p.s)
+    const targetSpeed =
+      46 +
+      3.1 * draft(this.bot.s - p.s, p.s) -
+      w * (4.5 + strength * 2.75 + (turning ? 0 : 4.5)) -
+      (this.down && !turning ? 6 : 0) +
+      (this.nitro > 0 ? 23 : p.pad > 0 ? 18 : this.boost > 0 ? 15 : 0)
+    p.speed += clamp((targetSpeed - p.speed) * 3.8, -23, this.nitro ? 48 : 25) * DT
+    p.s += p.speed * DT
+    const pickup = pickups(p)
+    if (pickup) {
+      this.pickup = { kind: pickup, time: this.time }
+      this.collected++
+      if (pickup === 'charge') this.charge = min(1, this.charge + 0.5)
+    }
+    this.boost = max(0, this.boost - DT)
+    this.nitro = max(0, this.nitro - DT)
+  }
+  tick() {
+    if (this.finish) return
+    const p = this.player,
+      s = p.s,
+      b = curve(s)
+    this.drive(p, b, weight(s, b))
+    const bot = this.bot
+    if (abs(bot.s - s) < 14 && !bot.side) bot.side = p.lane > 1 ? -1 : 1
+    rivalTick(bot, s)
+    // The opponent yields the inside line when a pass starts.
+    if (
+      abs(bot.s - p.s) < 5.6 &&
+      abs(bot.lane - p.lane) < 2.9 &&
+      !((separation(p.s) > 0 || separation(bot.s) > 0) && bot.lane * p.lane < 0)
+    ) {
+      const side = p.lane > bot.lane ? 1 : -1
+      const lane = bot.lane + side * 2.9
+      if (separation(p.s) > 0 || separation(bot.s) > 0) {
+        // Reserve a car width for each driver within the shared branch.
+        const branch = Math.sign(p.lane)
+        if (branch === side) {
+          p.lane = branch * 4.25
+          bot.lane = branch * 1.35
+        } else {
+          p.lane = branch * 1.35
+          bot.lane = branch * 4.25
+        }
+      } else if (abs(lane) > 4.8) bot.lane = p.lane - side * 2.9
+      else p.lane = lane
+      if (this.vx * side < 0) this.vx = 0
+    }
+    this.time += DT
+    if (!this.rivalFinish && this.bot.s >= FINISH) this.rivalFinish = crossing(this.bot, this.time)
+    if (p.s >= FINISH) {
+      this.finish = crossing(p, this.time)
+      if (!this.rivalFinish) this.rivalFinish = rivalTime(this.bot, this.time)
+    }
+  }
+  report() {
+    const target = this.rivalFinish,
+      win = this.finish < target
+    return {
+      win,
+      delta: target - this.finish,
+      rank: win ? (this.perfect >= 15 ? 'S' : 'A') : this.perfect >= 5 ? 'B' : 'C',
+    }
+  }
+}
+export function format(time) {
+  const t = Math.floor(time * 100)
+  const two = (n) => ('0' + n).slice(-2)
+  return two(floor(t / 6000)) + ':' + two(floor(t / 100) % 60) + '.' + two(t % 100)
+}

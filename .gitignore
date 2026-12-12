@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+__pycache__/
+
+# 构建产物
+dist-minitool/
+
+# 测试截图（playwright 生成）
+checks/
