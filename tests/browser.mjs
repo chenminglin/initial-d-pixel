@@ -87,7 +87,7 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     await click('start')
     assert.equal(await mode(), 'garage')
     assert.equal(await page.locator('.garage-car').count(), 12)
-    assert.equal(await page.locator('.garage-car:visible').count(), 6)
+    assert.equal(await page.locator('.garage-car:visible').count(), 12)
     await shot('garage')
     await click('garage-start')
     assert.equal(await page.locator('#game').getAttribute('data-vehicle'), 'ae86')

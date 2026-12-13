@@ -20,17 +20,14 @@ try {
   await page.keyboard.press('Space')
   assert.equal(await mode(), 'garage')
   assert.equal(await selected(), 'ae86')
-  assert.equal(await page.locator('.garage-car:visible').count(), 6)
-  assert.match(await page.locator('.garage-page[aria-pressed="true"]').innerText(), /经典阵容/)
+  assert.equal(await page.locator('.garage-car:visible').count(), 12)
+  assert.equal(await page.locator('.garage-page').count(), 0)
   const fingerprints = new Set()
   const ratings = new Set()
   for (const id of ids) {
     assert.equal(await selected(), id)
     assert.equal(await page.locator('.garage-car[aria-pressed="true"]:visible').count(), 1)
-    assert.equal(await page.locator('.garage-car:visible').count(), 6)
-    if (id === 'sileighty') {
-      assert.match(await page.locator('.garage-page[aria-pressed="true"]').innerText(), /新增车型/)
-    }
+    assert.equal(await page.locator('.garage-car:visible').count(), 12)
     const png = await page.locator('#garage-preview').evaluate((c) => {
       const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
       if (!pixels.some((v, i) => i % 4 === 3 && v > 0)) throw Error('Blank vehicle sprite')
@@ -63,17 +60,16 @@ try {
     mobile.on('pageerror', (error) => failures.push(error.message))
     await mobile.goto(url)
     await mobile.locator('#start:enabled').tap()
-    await mobile.getByRole('button', { name: /新增车型/ }).tap()
     await mobile.locator('.garage-car[data-vehicle="ea11r"]').tap()
     assert.equal(await mobile.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle'), 'ea11r')
-    assert.equal(await mobile.locator('.garage-car:visible').count(), 6)
+    assert.equal(await mobile.locator('.garage-car:visible').count(), 12)
     if (viewport.width === 390) await mobile.screenshot({ path: 'checks/garage-expanded-phone.png', fullPage: true })
     await mobile.locator('#garage-start').tap()
     await mobile.locator('#game[data-mode="count"][data-vehicle="ea11r"]').waitFor()
     assert.deepEqual(failures, [])
     await mobile.close()
   }
-  console.log('Garage: twelve distinct previews and ratings, keyboard and phone tabs, cancel and confirm, offline')
+  console.log('Garage: twelve distinct previews and ratings, keyboard and phone in one list, cancel and confirm, offline')
 } finally {
   await browser.close()
 }

@@ -17,7 +17,7 @@
 
 ## 车库
 
-车库包含拓海的 AE86、凉介的 FC3S、启介的 FD3S、中里的 R32、池谷的 S13，以及慎吾的 EG6。「新增车型」还加入了真子与沙雪的 SilEighty、须藤的 Evo III、小柏凯的 MR2、城岛的 S2000、文太的 Impreza GC8，以及坂本的 Cappuccino。车库分两组，每组六辆，方向键可以跨组切换。车型及代号参考 [SEGA《头文字D THE ARCADE》车型表](https://initiald.sega.jp/inidac/car/)，车身为本项目手工建模并按像素比例精简，未提取官方游戏素材。
+车库包含拓海的 AE86、凉介的 FC3S、启介的 FD3S、中里的 R32、池谷的 S13，以及慎吾的 EG6。另有真子与沙雪的 SilEighty、须藤的 Evo III、小柏凯的 MR2、城岛的 S2000、文太的 Impreza GC8，以及坂本的 Cappuccino。十二辆都在一张列表里，支持触控和方向键选择。车型及代号参考 [SEGA《头文字D THE ARCADE》车型表](https://initiald.sega.jp/inidac/car/)，车身为本项目手工建模并按像素比例精简，未提取官方游戏素材。
 
 车库展示的极速、加速、抓地和漂移是街机相对评分，不是实车规格。四项对应的操控参数位于 `src/vehicles.js`，实际用于起步、直道、弯中速度保持和漂移判定。AE86 保持原版手感；FD3S 直线最快；R32 起步和抓地突出但漂移窗口更窄；S13 漂移窗口宽。赛后可用同一辆车重跑，也可以直接换车。
 
