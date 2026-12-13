@@ -1182,28 +1182,73 @@ nav {
 /* The driving cutouts are part of the race presentation, not profile cards.
    Keep them on the side gutters and let all normal touch/keyboard controls pass. */
 #driver-hud {
-  --driver-top: calc(159px + var(--t));
+  --driver-duel-width: 104px;
+  --driver-duel-height: 76px;
+  --driver-duel-bottom: calc(25% + var(--b));
+  --driver-rail-right: 17px;
   position: absolute;
   z-index: 2;
-  left: calc(17px + var(--l));
-  right: calc(17px + var(--r));
+  left: var(--l);
+  right: var(--r);
   top: 0;
   bottom: 0;
   pointer-events: none;
 }
+#driver-player,
+#driver-rival {
+  --driver-cutout-width: var(--driver-duel-width);
+  --driver-cutout-height: var(--driver-duel-height);
+}
 #driver-player {
   position: absolute;
-  left: 0;
-  top: var(--driver-top);
+  left: 16.5%;
+  bottom: var(--driver-duel-bottom);
+  transform: translateX(-50%);
 }
 #driver-rivals {
-  /* The canvas minimap is centered at 21.3% of the race view and extends at
-     most 34 of its 432+ logical pixels downward. Reserve the entire map band. */
+  /* The ranked rail starts under the minimap and cannot reach the touch pedals. */
   position: absolute;
-  right: 0;
+  right: var(--driver-rail-right);
   top: calc(30% + 6px + var(--t));
   display: flex;
   justify-content: flex-end;
+}
+#driver-hud[data-opponents='1'] #driver-rivals {
+  right: 18%;
+  transform: translateX(50%);
+  top: auto;
+  bottom: var(--driver-duel-bottom);
+}
+#driver-player .driver-caption,
+#driver-rival .driver-caption {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+}
+#driver-player .driver-caption span,
+#driver-rival .driver-caption span {
+  min-width: 0;
+  margin-right: 4px;
+}
+@supports (bottom: max(1px, 2px)) {
+  #driver-hud {
+    /* #control uses two stacked pedals: drift + 17px gap + nitro. */
+    --driver-duel-width: clamp(92px, 15vw, 153px);
+    --driver-duel-height: clamp(64px, 10vh, 114px);
+    --driver-duel-bottom: max(22vh, calc(4.3vh + var(--b) +
+      clamp(52px, 9vh, 80px) + clamp(41px, 6vh, 56px) + 23px));
+  }
+  #driver-hud #driver-standings {
+    max-height: min(31vh, calc(70vh - var(--driver-duel-bottom) - var(--t) - 12px));
+  }
+}
+@media (orientation: portrait) {
+  @supports (width: clamp(1px, 2px, 3px)) {
+    #driver-hud {
+      --driver-duel-width: clamp(84px, 27vw, 156px);
+      --driver-duel-height: clamp(58px, 10.5vh, 110px);
+    }
+  }
 }
 .driver-card {
   --driver-color: #ffe681;
@@ -1314,16 +1359,7 @@ nav {
   margin-left: 14px;
 }
 @media (max-width: 520px) {
-  #driver-hud {
-    --driver-top: calc(158px + var(--t));
-    left: calc(10px + var(--l));
-    right: calc(10px + var(--r));
-  }
-  #driver-hud > .driver-card,
-  #driver-rival {
-    --driver-cutout-width: 93px;
-    --driver-cutout-height: 99px;
-  }
+  #driver-hud { --driver-rail-right: 10px; }
   #driver-standings { width: 89px; }
   #driver-standings .driver-card {
     --driver-cutout-height: 35px;
@@ -1337,25 +1373,19 @@ nav {
   }
 }
 @media (max-width: 350px) {
-  #driver-hud > .driver-card,
-  #driver-rival {
-    --driver-cutout-width: 83px;
-    --driver-cutout-height: 89px;
-  }
   #driver-hud .driver-caption b { font-size: 11px; }
 }
 @media (max-height: 540px) {
-  #driver-hud {
-    --driver-top: calc(106px + var(--t));
-  }
-  #driver-hud > .driver-card,
-  #driver-rival {
-    --driver-cutout-width: 85px;
-    --driver-cutout-height: 72px;
-  }
+  #driver-hud { --driver-duel-width: 85px; --driver-duel-height: 60px; }
   #driver-results .driver-card {
     --driver-cutout-width: 65px;
     --driver-cutout-height: 51px;
   }
   #driver-results .driver-caption b { font-size: 10px; }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  @supports (height: clamp(1px, 2px, 3px)) {
+    #driver-hud { --driver-duel-height: clamp(37px, calc(100vh - 220px - var(--b)), 68px); }
+  }
 }

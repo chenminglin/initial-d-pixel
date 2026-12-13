@@ -96,24 +96,66 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     const playerBox = await page.locator('#driver-player').boundingBox()
     const rivalBox = await page.locator('#driver-rival').boundingBox()
     assert.ok(playerBox.x < 130 && rivalBox.x > 235, 'single-race portraits sit on opposite sides')
-    await page.locator('#driver-player img[src$="racing/ae86-neutral.png?v=2"]').waitFor({ state: 'visible' })
-    await page.locator('#driver-rival img[src$="racing/fd3s-neutral.png?v=2"]').waitFor({ state: 'visible' })
+    await page.locator('#driver-player img[src$="racing/ae86-neutral.png?v=3"]').waitFor({ state: 'visible' })
+    await page.locator('#driver-rival img[src$="racing/fd3s-neutral.png?v=3"]').waitFor({ state: 'visible' })
     assert.match(await page.locator('#driver-player [data-driver-name]').innerText(), /藤原拓海/)
     assert.match(await page.locator('#driver-rival [data-driver-name]').innerText(), /高桥启介/)
     await shot('grid')
-    for (const [width, height] of [[390, 844], [740, 360], [1280, 900]]) {
+    for (const [width, height] of [[320, 568], [390, 844], [518, 800], [740, 360], [1280, 900]]) {
       await page.setViewportSize({ width, height })
-      const { mapBottom, opponentTop } = await page.evaluate(() => {
+      const { mapBottom, player, opponent, controlTop } = await page.evaluate(() => {
         const canvas = document.querySelector('#world')
         const box = canvas.getBoundingClientRect()
-        const opponent = document.querySelector('#driver-rivals').getBoundingClientRect()
-        // scenery.routeMap centers at 21.3%. Its route plus stroke can extend 35 logical px.
+        const bounds = (selector) => {
+          const { x, width, height, top, bottom } = document.querySelector(selector).getBoundingClientRect()
+          return { center: x + width / 2, width, height, top, bottom }
+        }
         return {
+          // scenery.routeMap centers at 21.3%. Its route plus stroke can extend 35 logical px.
           mapBottom: box.top + box.height * (0.213 + 35 / canvas.height),
-          opponentTop: opponent.top,
+          player: bounds('#driver-player'),
+          opponent: bounds('#driver-rival'),
+          controlTop: Math.min(...['#left', '#right', '#nitro', '#drift'].map((s) => bounds(s).top)),
         }
       })
-      assert.ok(opponentTop - mapBottom >= 5, `minimap is clear at ${width}×${height}`)
+      assert.ok(opponent.top - mapBottom >= 5, `minimap is clear at ${width}×${height}`)
+      assert.ok(Math.abs(player.top - opponent.top) < 1, 'duel portraits start at the same height')
+      assert.ok(Math.abs(player.center / width - 0.165) < 0.03, 'player stays in the left gutter')
+      assert.ok(Math.abs(opponent.center / width - 0.82) < 0.03, 'opponent stays in the right gutter')
+      assert.ok(Math.max(player.bottom, opponent.bottom) <= controlTop - 2,
+        `duel portraits clear all controls at ${width}×${height}`)
+      if (height >= 800 && width < height) {
+        assert.ok(player.top / height >= 0.64 && player.bottom / height <= 0.8,
+          'on full-height portrait phones the cutouts are down by the controls, not by the minimap')
+      }
+      await shot(`duel-${width}x${height}`)
+      // The future standings rack may intercept touch scrolling, but only
+      // within its own clipped bounds; it must not cover any race control.
+      const rail = await page.evaluate(() => {
+        const host = document.querySelector('#driver-hud')
+        const solo = document.querySelector('#driver-rival')
+        const list = document.querySelector('#driver-standings')
+        host.dataset.opponents = '11'
+        solo.hidden = true
+        list.hidden = false
+        list.dataset.size = 'dense'
+        for (let rank = 1; rank <= 12; rank++) {
+          const row = document.createElement('div')
+          row.className = 'driver-card driver-card--standing'
+          row.textContent = '#' + rank
+          list.appendChild(row)
+        }
+        const { top, bottom } = list.getBoundingClientRect()
+        const result = { top, bottom, scrollable: list.scrollHeight > list.clientHeight }
+        list.hidden = true
+        list.replaceChildren()
+        solo.hidden = false
+        host.dataset.opponents = '1'
+        return result
+      })
+      assert.ok(rail.top - mapBottom >= 5, `standings clear minimap at ${width}×${height}`)
+      assert.ok(rail.bottom <= controlTop - 2 && rail.scrollable,
+        `standings remain scrollable above controls at ${width}×${height}`)
     }
     await page.setViewportSize({ width: 390, height: 844 })
     await page.evaluate(() => {
@@ -192,8 +234,8 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     assert.ok(!await page.evaluate(() => window.rivalExpressions.has('shock')), 'do not invent rival impacts')
     assert.equal(await page.locator('#result-driver-player').getAttribute('data-state'), 'cheer')
     assert.equal(await page.locator('#result-driver-rival').getAttribute('data-state'), 'shock')
-    await page.locator('#result-driver-player img[src$="-cheer.png?v=2"]').waitFor({ state: 'visible' })
-    await page.locator('#result-driver-rival img[src$="racing/fd3s-shock.png?v=2"]').waitFor({ state: 'visible' })
+    await page.locator('#result-driver-player img[src$="-cheer.png?v=3"]').waitFor({ state: 'visible' })
+    await page.locator('#result-driver-rival img[src$="racing/fd3s-shock.png?v=3"]').waitFor({ state: 'visible' })
     assert.match(win, /^S/)
     if (engine === webkit) assert.ok(await page.evaluate(() => window.stored > 85))
     await shot('win')
@@ -204,8 +246,8 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     assert.ok(await page.evaluate(() => window.playerExpressions.has('shock')), 'a real race impact shows shock')
     assert.equal(await page.locator('#result-driver-player').getAttribute('data-state'), 'shock')
     assert.equal(await page.locator('#result-driver-rival').getAttribute('data-state'), 'cheer')
-    await page.locator('#result-driver-player img[src$="-shock.png?v=2"]').waitFor({ state: 'visible' })
-    await page.locator('#result-driver-rival img[src$="racing/fd3s-cheer.png?v=2"]').waitFor({ state: 'visible' })
+    await page.locator('#result-driver-player img[src$="-shock.png?v=3"]').waitFor({ state: 'visible' })
+    await page.locator('#result-driver-rival img[src$="racing/fd3s-cheer.png?v=3"]').waitFor({ state: 'visible' })
     await click('change-car')
     assert.equal(await mode(), 'garage')
     await page.locator('.garage-car[data-vehicle="r32"]').click()
