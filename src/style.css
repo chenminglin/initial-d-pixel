@@ -1504,11 +1504,28 @@ nav #pause .ui-icon { width: 19px; height: 19px; }
   display: flex;
   justify-content: flex-end;
 }
+/* Move only the two live duel portraits into the outer gutters.
+   The HUD already lies inside the device's horizontal safe area. */
+#driver-hud[data-opponents='1'] { --driver-duel-edge: 12px; }
+#driver-hud[data-opponents='1'] #driver-player {
+  left: var(--driver-duel-edge);
+  transform: none;
+}
 #driver-hud[data-opponents='1'] #driver-rivals {
-  right: 18%;
-  transform: translateX(50%);
+  right: var(--driver-duel-edge);
   top: auto;
   bottom: var(--driver-duel-bottom);
+}
+#driver-hud[data-opponents='1'] #driver-player,
+#driver-hud[data-opponents='1'] #driver-rival {
+  --driver-cutout-width: calc(var(--driver-duel-width) * .82);
+  --driver-cutout-height: calc(var(--driver-duel-height) * .82);
+}
+@supports (width: clamp(1px, 2px, 3px)) {
+  #driver-hud[data-opponents='1'] { --driver-duel-edge: clamp(8px, 2.3%, 22px); }
+  @media (orientation: landscape) {
+    #driver-hud[data-opponents='1'] { --driver-duel-edge: 6%; }
+  }
 }
 #driver-player .driver-caption,
 #driver-rival .driver-caption {

@@ -130,25 +130,28 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     await shot('grid')
     for (const [width, height] of [[320, 568], [390, 844], [518, 800], [740, 360], [1280, 900]]) {
       await page.setViewportSize({ width, height })
-      const { mapBottom, player, opponent, controlTop } = await page.evaluate(() => {
+      const { mapBottom, player, opponent, controlTop, hud } = await page.evaluate(() => {
         const canvas = document.querySelector('#world')
         const box = canvas.getBoundingClientRect()
         const bounds = (selector) => {
           const { x, width, height, top, bottom } = document.querySelector(selector).getBoundingClientRect()
-          return { center: x + width / 2, width, height, top, bottom }
+          return { x, right: x + width, width, height, top, bottom }
         }
         return {
           // scenery.routeMap centers at 21.3%. Its route plus stroke can extend 35 logical px.
           mapBottom: box.top + box.height * (0.213 + 35 / canvas.height),
           player: bounds('#driver-player'),
           opponent: bounds('#driver-rival'),
+          hud: bounds('#driver-hud'),
           controlTop: Math.min(...['#steering', '#nitro', '#drift'].map((s) => bounds(s).top)),
         }
       })
       assert.ok(opponent.top - mapBottom >= 5, `minimap is clear at ${width}×${height}`)
       assert.ok(Math.abs(player.top - opponent.top) < 1, 'duel portraits start at the same height')
-      assert.ok(Math.abs(player.center / width - 0.165) < 0.03, 'player stays in the left gutter')
-      assert.ok(Math.abs(opponent.center / width - 0.82) < 0.03, 'opponent stays in the right gutter')
+      const leftInset = player.x - hud.x, rightInset = hud.right - opponent.right
+      assert.ok(leftInset >= 7 && leftInset <= (height > width ? 23 : width * .065), 'player is close to the left safe edge')
+      assert.ok(Math.abs(leftInset - rightInset) < 1, 'duel portraits use equal outward margins')
+      assert.ok(player.width <= 129 && Math.abs(player.width - opponent.width) < 1, 'portraits are smaller and matched')
       assert.ok(Math.max(player.bottom, opponent.bottom) <= controlTop - 2,
         `duel portraits clear all controls at ${width}×${height}`)
       if (height >= 800 && width < height) {
