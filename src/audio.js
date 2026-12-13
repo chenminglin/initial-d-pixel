@@ -1,4 +1,6 @@
-// Gesture-unlocked Web Audio. A short original 16-step sequence, engine and tyre noise.
+import { SampleBank } from './sfx.js'
+
+// Gesture-unlocked Web Audio; retain the original music and reactive engine.
 const stockVoice = { base: 40, pull: 1.85, ripple: 2, wobble: 2, cutoff: 380, bite: 0, overtone: 2, wave: 'sawtooth' }
 const engines = {
   ae86: stockVoice,
@@ -38,6 +40,7 @@ export class Sound {
       if (!Audio) return
       if (!this.ctx) {
         const c = (this.ctx = new Audio())
+        this.samples = new SampleBank(c)
         const channel = (g) => {
           const gain = c.createGain()
           gain.gain.value = g
@@ -88,6 +91,7 @@ export class Sound {
   }
   stop() {
     this.live = false
+    if (this.samples) this.samples.stop()
     if (this.ctx) this.ctx.suspend().catch(() => {})
   }
   toggle(active) {
@@ -108,6 +112,7 @@ export class Sound {
   configure(vehicleId, parts) {
     this.stopAudition()
     this.voice = engineVoice(vehicleId, parts)
+    this.jet = this.hit = this.skidding = false
     this.applyVoice()
   }
   motorAt(speed, now) {
@@ -153,6 +158,19 @@ export class Sound {
     this.applyVoice()
     this.stop()
   }
+  clip(id, volume, rate = 1) {
+    return this.live && !this.muted && this.samples && this.samples.play(id, volume, rate)
+  }
+  countdown(go) {
+    if (!this.clip(go ? 'go' : 'count', go ? 0.39 : 0.27)) {
+      this.tone(go ? 1046 : 523, go ? 0.4 : 0.15)
+    }
+  }
+  pickup(kind) {
+    if (kind === 'jump' || !this.clip('pickup', 0.26)) {
+      this.tone(kind === 'jump' ? 340 : 660, 0.35, 0.06, 'triangle', 0, 1180)
+    }
+  }
   tone(f, len = 0.1, volume = 0.055, type = 'square', delay = 0, end = 0) {
     if (!this.live || !this.ctx) return
     const c = this.ctx,
@@ -172,6 +190,7 @@ export class Sound {
   finish(win) {
     if (!this.ctx) return
     this.ending = setTimeout(() => this.stop(), 1250)
+    if (this.samples) this.samples.stop()
     this.motor.gain.cancelScheduledValues(this.ctx.currentTime)
     this.skid.gain.cancelScheduledValues(this.ctx.currentTime)
     this.air.gain.cancelScheduledValues(this.ctx.currentTime)
@@ -187,9 +206,18 @@ export class Sound {
     const now = this.ctx.currentTime
     this.motorAt(r.player.speed, now)
     const boost = r.boost > 0 || r.nitro > 0
-    if (boost && !this.jet) this.tone(96, 0.42, 0.11, 'triangle', 0, 760)
-    if (r.impact > 0.5 && !this.hit) this.tone(150, 0.22, 0.12, 'sawtooth', 0, 34)
-    this.hit = r.impact > 0.5
+    const hit = r.impact > 0.5
+    const drifting = r.drifting && !hit
+    if (boost && !this.jet && !this.clip('turbo', r.nitro > 0 ? 0.37 : 0.22, r.nitro > 0 ? 1 : 1.16)) {
+      this.tone(96, 0.42, 0.11, 'triangle', 0, 760)
+    }
+    if (hit && !this.hit && !this.clip('impact', 0.36)) this.tone(150, 0.22, 0.12, 'sawtooth', 0, 34)
+    if (drifting && !this.skidding && now >= (this.nextSkid || 0)) {
+      this.clip('tire', 0.21, Math.min(1.12, 0.9 + r.player.speed * 0.004))
+      this.nextSkid = now + 0.35
+    }
+    this.skidding = drifting
+    this.hit = hit
     this.jet = boost
     this.air.gain.setTargetAtTime(
       (boost ? 0.059 : 0) + r.player.speed * 0.00025 + (this.hit ? 0.09 : 0),
@@ -197,7 +225,7 @@ export class Sound {
       0.046,
     )
     this.motor.gain.setTargetAtTime(playing ? 0.042 : 0.019, now, 0.04)
-    this.skid.gain.setTargetAtTime(r.drifting ? 0.17 : 0, now, 0.04)
+    this.skid.gain.setTargetAtTime(drifting ? 0.15 : 0, now, 0.04)
     if (!playing || now < this.next) return
     const i = this.step++ % 128,
       k = i % 16

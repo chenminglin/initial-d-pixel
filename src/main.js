@@ -163,7 +163,7 @@ function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMod
   slow = 0
   sound.configure(selectedVehicle.id, activeTune.sound)
   sound.start()
-  sound.tone(523)
+  sound.countdown(false)
   setMode('count')
   hud()
 }
@@ -328,7 +328,7 @@ function hud() {
     text('combo', '')
     $('signal').style.color = reward.edge
     if (!r.pickup.played) {
-      sound.tone(r.pickup.kind === 'jump' ? 340 : 660, 0.35, 0.06, 'triangle', 0, 1180)
+      sound.pickup(r.pickup.kind)
       r.pickup.played = true
     }
   }
@@ -360,7 +360,7 @@ function loop(t) {
       if (mode === 'count') {
         const n = Math.ceil(remaining)
         remaining = Math.max(0, remaining - DT)
-        if (Math.ceil(remaining) !== n) sound.tone(remaining ? 523 : 1046, remaining ? 0.15 : 0.4)
+        if (Math.ceil(remaining) !== n) sound.countdown(!remaining)
         if (!remaining) setMode('playing')
       } else race.tick()
     }
