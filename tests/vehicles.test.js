@@ -1,3 +1,4 @@
+import { driftDriver } from './drive-strategy.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -30,16 +31,9 @@ test('the six real roster profiles can all finish and win a clean run', () => {
   const times = new Set()
   for (const car of VEHICLES) {
     const race = new Race(car.physics)
+    const drive = driftDriver()
     for (let i = 0; i < 145 / DT && !race.finish; i++) {
-      if (race.turn && race.eta <= 0) {
-        if (race.down) {
-          race.steer = 0
-          race.release()
-        } else {
-          race.steer = race.turn.dir
-          race.press()
-        }
-      }
+      drive(race)
       race.tick()
     }
     assert.equal(race.hits, 0, car.id)

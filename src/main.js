@@ -128,8 +128,8 @@ function pause() {
   stop()
   clearInputs()
   sound.stop()
-  // Retain the corner entry, but never carry a held key across a pause.
-  race.down = false
+  // Preserve distance already scored in the bend but don't bank held drift input across a pause.
+  race.cancelDrift()
   text('heading', '比赛暂停')
   text('continue', '继续比赛')
   setMode('paused')
@@ -184,32 +184,17 @@ function hud() {
   $('rival').style.left = clamp(r.bot.s / FINISH) * 100 + '%'
   const turn = r.turn,
     eta = r.eta,
-    drift = r.entry !== null
-  show('call', !!turn && (eta < 1.75 || drift || r.down))
+    inTurn = r.inScoredTurn
+  show('call', !!turn && (eta < 1.75 || inTurn))
   if (turn) {
-    const now = eta <= 0.24,
-      dir = turn.dir * view
-    $('call').className = now ? 'now' : ''
+    const dir = turn.dir * view
+    $('call').className = inTurn ? 'now' : ''
     const direction = dir < 0 ? 'left' : 'right'
     if ($('call').dataset.dir !== direction) $('call').dataset.dir = direction
-    text('turn', dir < 0 ? '◀ 向左' : '向右 ▶')
-    text(
-      'guide',
-      drift
-        ? !r.down
-          ? '继续漂移'
-          : now
-            ? '松开！'
-            : r.steer === turn.dir
-              ? '保持漂移'
-              : '按住方向'
-        : r.down
-          ? '先松开'
-          : now
-            ? '漂移！'
-            : '准备入弯',
-    )
-    $('bar').firstChild.style.transform = 'scaleX(' + clamp(1 - eta / (drift ? 3.3 : 1.75)) + ')'
+    text('turn', dir < 0 ? '◀ 左弯' : '右弯 ▶')
+    text('guide', r.drifting ? '漂移中' : inTurn ? '方向＋漂移' : '前方弯道')
+    const progress = inTurn ? (s - turn.start) / turn.length : clamp(1 - eta / 1.75)
+    $('bar').firstChild.style.transform = 'scaleX(' + clamp(progress) + ')'
   }
   const feature = features[r.player.cursor]
   if ($('call').hidden && feature && feature.s - s < 115 && s > 0) {
@@ -240,7 +225,7 @@ function hud() {
     'charge',
     r.nitro > 0 ? '喷射中' : r.charge >= 1 ? '氮气喷射' : '氮气 ' + Math.floor(r.charge * 100) + '%',
   )
-  text('drift', drift && eta <= 0.24 ? '松开' : '漂移')
+  text('drift', r.drifting ? '漂移中' : '漂移')
   const result = r.last && r.time - r.last.time < 1.15
   const countdown = remaining > 0 || r.time < 0.8
   $('signal').className = countdown ? 'count' : ''
@@ -253,6 +238,9 @@ function hud() {
     $('signal').style.color = '#ff8560'
   } else if (!countdown && r.nitro > 0 && !result) {
     text('signal', 'NITRO')
+    $('signal').style.color = '#65faff'
+  } else if (!countdown && !result && r.lastDrift && r.time - r.lastDrift.time < 0.65) {
+    text('signal', '漂移小喷')
     $('signal').style.color = '#65faff'
   }
   if (!countdown && r.impact < 0.36 && r.pickup && r.time - r.pickup.time < 0.78) {
@@ -320,7 +308,10 @@ $('view').addEventListener('click', switchView)
 const clearInputs = bindInputs($('control'), (input) => {
   if (!race || !active()) return
   race.steer = input.steer * view
-  if (input.cancel) return
+  if (input.cancel) {
+    race.cancelDrift()
+    return
+  }
   if (mode === 'playing') {
     if (input.drift && !race.down) race.press()
     if (!input.drift && race.down) race.release()

@@ -328,15 +328,6 @@ export class World {
           )
       }
     }
-    const active = race.turn
-    if (active && race.eta < 1.5 && race.eta > 0) {
-      const dist = race.entry !== null ? active.end : active.start
-      const gate = road(dist)
-      for (let i = -5; i < 6; i++) {
-        const p = place(gate, 0, i)
-        strip(p, place(p, 0.42), -0.36, 0.36, race.entry !== null ? '#77f6ff' : '#ffcc32')
-      }
-    }
     const vehicles = [player, bot].map((car, i) => ({ car, i, p: pose(car) }))
     if (time - this.lastEmit > 0.029) {
       this.lastEmit = time

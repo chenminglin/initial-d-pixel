@@ -116,11 +116,18 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
           for (let i = 0; i < to && el('game').dataset.mode !== 'finish'; i++) {
             window.step()
             if (el('gap').textContent.includes('对手漂移')) window.sawRivalDrift = true
-            if (!control || el('call').hidden || !el('call').classList.contains('now')) continue
-            const pressed = el('guide').textContent === '漂移！'
-            const dir = el('call').dataset.dir === 'left' ? 'ArrowLeft' : 'ArrowRight'
-            key(dir, pressed)
-            key('Space', pressed)
+            if (!control) continue
+            const pressed = !el('call').hidden && el('call').classList.contains('now')
+            const dir = pressed ? (el('call').dataset.dir === 'left' ? 'ArrowLeft' : 'ArrowRight') : ''
+            if (dir !== window.driftSteer) {
+              if (window.driftSteer) key(window.driftSteer, false)
+              key('Space', false)
+              if (dir) {
+                key(dir, true)
+                key('Space', true)
+              }
+              window.driftSteer = dir
+            }
             if (!pressed && el('nitro').classList.contains('full')) {
               key('KeyX', true)
               key('KeyX', false)

@@ -47,10 +47,9 @@ try {
   await page.waitForSelector('#drift.held')
   await page.waitForTimeout(560)
   const capture = page.screenshot({ path: 'checks/drift.png' })
-  await page.waitForSelector('#call.now #guide:text("松开")')
   await touch('touchEnd')
   await capture
-  await page.waitForSelector('#signal:text("PERFECT"),#signal:text("GREAT")', { timeout: 2000 })
+  await page.waitForSelector('#signal:text("漂移小喷")', { timeout: 2000 })
   assert.equal(await page.locator('#control .held').count(), 0)
   const frames = await page.evaluate(() => window.framesMs)
   frames.sort((a, b) => a - b)
@@ -67,11 +66,10 @@ try {
   await page.mouse.down()
   await page.waitForTimeout(780)
   const desktop = page.screenshot({ path: 'checks/desktop-race.png' })
-  await page.waitForSelector('#call.now #guide:text("松开")')
   await page.mouse.up()
   await page.keyboard.up('a')
   await desktop
-  await page.waitForSelector('#signal:text("PERFECT"),#signal:text("GREAT")', { timeout: 2000 })
+  await page.waitForSelector('#signal:text("漂移小喷")', { timeout: 2000 })
   console.log('Switch view and mouse + keyboard OK')
   assert.deepEqual(errors, [])
 } finally {

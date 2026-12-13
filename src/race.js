@@ -187,7 +187,10 @@ export class Race {
     this.aligned = 0
     this.scraped = false
     this.down = false
-    this.entry = null
+    this.slideTime = 0
+    this.slideHitsWall = false
+    this.slideCooldown = 0
+    this.lastDrift = null
     this.boost = 0
     this.last = null
     this.finish = 0
@@ -197,14 +200,13 @@ export class Race {
     return bends[this.index]
   }
   get drifting() {
-    return this.down && this.steer !== 0 && this.player.speed > 10
+    return this.down && this.steer !== 0 && this.player.speed > 10 && !this.player.flight
+  }
+  get inScoredTurn() {
+    return !!this.turn && this.player.s >= this.turn.start && this.player.s < this.turn.end
   }
   get eta() {
-    if (!this.turn) return Infinity
-    return (
-      ((this.entry !== null ? this.turn.end : this.turn.start) - this.player.s) /
-      max(10, this.player.speed)
-    )
+    return this.turn ? (this.turn.start - this.player.s) / max(10, this.player.speed) : Infinity
   }
   spray() {
     if (this.charge < 1 || this.nitro > 0 || this.finish) return
@@ -215,34 +217,37 @@ export class Race {
   press() {
     if (this.down || this.finish) return
     this.down = true
-    if (this.entry === null && this.turn && this.eta <= 1.35 * this.physics.drift)
-      this.entry = this.eta
+    this.slideTime = 0
+    this.slideHitsWall = false
+  }
+  cancelDrift() {
+    this.down = false
+    this.slideTime = 0
+    this.slideHitsWall = false
   }
   release() {
-    this.down = false
-    if (this.entry === null) return
-    const error = max(abs(this.entry), abs(this.eta)) / this.physics.drift
+    if (!this.down) return
+    const duration = this.slideTime
+    const clean = !this.slideHitsWall && !this.player.flight
+    this.cancelDrift()
+    const minimum = 0.32 / this.physics.drift
+    if (!clean || this.finish || this.slideCooldown > 0 || duration < minimum) return
+    const strength = clamp((duration - minimum) / 1.05)
+    this.boost = max(this.boost, 0.64 + strength * 0.94)
+    this.charge = min(1, this.charge + 0.16 + strength * 0.39)
+    this.slideCooldown = 0.9
+    this.lastDrift = { time: this.time }
+  }
+  scoreTurn() {
+    // The lap grades how much of the turn was held cleanly, not when a button was pressed.
     const coverage = this.aligned / this.turn.length
     let grade = 'MISS'
-    if (error <= 0.85 && coverage >= 0.18) grade = 'GOOD'
-    if (!this.scraped && error <= 0.58 && coverage >= 0.43) grade = 'GREAT'
-    if (!this.scraped && error <= 0.29 && coverage >= 0.72) grade = 'PERFECT'
-    this.judge(grade)
-  }
-  judge(grade) {
-    const hint =
-      grade !== 'MISS'
-        ? '出弯加速'
-        : this.entry === null
-          ? '弯中按漂移'
-          : this.aligned / this.turn.length < 0.18
-            ? '同时按方向和漂移'
-            : this.eta > 0
-              ? '松手过早'
-              : '松手过晚'
+    if (!this.scraped && coverage >= 0.18) grade = 'GOOD'
+    if (!this.scraped && coverage >= 0.43) grade = 'GREAT'
+    if (!this.scraped && coverage >= 0.72) grade = 'PERFECT'
+    const hint = this.scraped ? '擦墙影响评分' : grade === 'MISS' ? '本弯漂移不足' : '按弯内漂移距离评分'
     this.last = { grade, time: this.time, index: this.index, hint }
     this.index++
-    this.entry = null
     this.aligned = 0
     this.scraped = false
     if (grade === 'PERFECT') {
@@ -250,16 +255,11 @@ export class Race {
       this.perfect++
       this.longest = max(this.longest, this.combo)
     } else this.combo = 0
-    if (grade !== 'MISS') {
-      const strength = grade === 'PERFECT' ? 1 : grade === 'GREAT' ? 0.72 : 0.4
-      this.boost = 0.45 + 0.78 * strength + 0.065 * min(5, this.combo)
-      this.player.speed = max(this.player.speed, 42 + 12 * strength)
-      this.charge = min(1, this.charge + 0.55 * strength)
-    }
   }
   // Integrate lateral velocity relative to the road. Turning in counteracts
   // outward slip; steering through a drift progressively tightens the line.
   drive(p, b, w) {
+    const initialS = p.s
     const dir = b ? b.dir : 0,
       strength = b ? abs(b.angle) : 0
     const input = this.steer,
@@ -269,7 +269,7 @@ export class Race {
     const outward = (dir * inBend * (4.8 + strength * 0.8)) / grip
     const response = slide ? 6 * drift : 11 * grip
     const camber = (sweep(p.s + 1) - sweep(p.s - 1)) * 28 * clamp(p.speed / 46)
-    let lateral = input * (slide ? 7 : 9) - outward - camber
+    let lateral = input * (slide ? mix(4.3, 7, inBend) : 9) - outward - camber
     if (slide && input === dir) {
       lateral = mix(lateral, dir * 3.4 - p.lane * 1.6, inBend)
     }
@@ -290,35 +290,35 @@ export class Race {
       if (this.impact === 0 && this.vx * side > 1) {
         this.impact = 0.64
         this.hits++
-        this.scraped = true
+        if (this.inScoredTurn) this.scraped = true
+        if (this.down) this.slideHitsWall = true
         this.boost = this.nitro = p.pad = 0
         p.speed = max(14, p.speed * 0.63)
         this.vx = -side * 5
       } else if (this.vx * side > 0) this.vx = 0
     }
-    if (this.turn && this.eta < -0.85 * drift) this.judge('MISS')
-    if (
-      this.entry !== null &&
-      slide &&
-      this.turn === b &&
-      dir === input &&
-      p.s >= b.start &&
-      p.s < b.end
-    ) {
-      this.aligned += p.speed * DT
-    }
+    if (slide && abs(p.slip) >= 0.17 && !this.slideHitsWall) this.slideTime += DT
+    this.slideCooldown = max(0, this.slideCooldown - DT)
     const turning = dir === input && !!dir
     if (this.last && this.last.grade !== 'MISS') chase(p, this.bot.s - p.s)
     const targetSpeed =
       46 * speed +
       3.1 * draft(this.bot.s - p.s, p.s) -
       (w * (4.5 + strength * 2.75 + (turning ? 0 : 4.5))) / grip -
-      (this.down && !turning ? 6 : 0) +
+      (slide ? (inBend > 0.5 && !turning ? 5.5 : 1.25) : 0) +
       (this.nitro > 0 ? 23 : p.pad > 0 ? 18 : this.boost > 0 ? 15 : 0)
     const correction = targetSpeed - p.speed
     const responseRate = correction > 0 ? 3.8 * acceleration : 3.8
     p.speed += clamp(correction * responseRate, -23, (this.nitro ? 48 : 25) * acceleration) * DT
     p.s += p.speed * DT
+    while (this.turn && p.s >= this.turn.start) {
+      const turn = this.turn
+      if (slide && input === turn.dir && abs(p.slip) >= 0.17) {
+        this.aligned += max(0, min(p.s, turn.end) - max(initialS, turn.start))
+      }
+      if (p.s < turn.end) break
+      this.scoreTurn()
+    }
     const pickup = pickups(p)
     if (pickup) {
       this.pickup = { kind: pickup, time: this.time }
