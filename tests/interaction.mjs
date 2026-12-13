@@ -15,6 +15,8 @@ try {
   page.setDefaultTimeout(18000)
   await page.goto(pathToFileURL('dist-minitool/index.html').href)
   await page.tap('#start')
+  await page.tap('#garage-next')
+  await page.tap('#garage-next')
   await page.tap('#garage-start')
   await page.waitForSelector('#game[data-mode=playing]')
   await page.evaluate(() => {

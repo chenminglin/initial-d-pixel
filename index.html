@@ -28,58 +28,76 @@
     <div class="garage-shell">
       <header class="garage-header">
         <div class="garage-kicker"><i></i> AKINA DOWNHILL <b>/</b> 车库</div>
-        <div class="garage-modes" role="group" aria-label="比赛模式">
-          <button type="button" id="garage-mode-duel" aria-pressed="true">1v1 单挑</button>
-          <button type="button" id="garage-mode-group" aria-pressed="false">四车赛</button>
-        </div>
+        <ol class="garage-steps" aria-label="赛前准备">
+          <li data-garage-indicator="mode" aria-current="step"><b>1</b> 模式</li>
+          <li data-garage-indicator="course"><b>2</b> 赛道</li>
+          <li data-garage-indicator="drivers"><b>3</b> 车手</li>
+        </ol>
         <button type="button" id="garage-back" class="garage-back" aria-label="返回首页"><span aria-hidden="true">↖</span> 返回</button>
       </header>
-      <div id="garage-courses" role="group" aria-label="选择赛道">
-        <div id="garage-course-list"></div>
-        <p id="garage-course-info" aria-live="polite"></p>
-      </div>
-      <div class="garage-match" role="group" aria-label="选择要更换的车手">
-        <button type="button" id="garage-slot-player" aria-pressed="true" aria-controls="garage-roster">
-          <span>我方</span><b></b><strong></strong>
-        </button>
-        <i aria-hidden="true">VS</i>
-        <button type="button" id="garage-slot-rival" aria-pressed="false" aria-controls="garage-roster">
-          <span>对手</span><b></b><strong></strong>
-        </button>
-        <div id="garage-random" hidden>随机 3 位对手</div>
-      </div>
-      <div class="garage-showcase">
-        <div class="garage-stage" aria-hidden="true">
-          <div class="garage-stage-top"><span>车库预览</span><span id="garage-index"></span></div>
-          <div class="garage-platform"></div>
-          <canvas id="garage-preview" width="96" height="96"></canvas>
-          <div class="garage-stage-base"><span></span><span></span><span></span><span></span><span></span></div>
+      <div data-garage-step="mode">
+        <div class="garage-modes" role="group" aria-label="比赛模式">
+          <button type="button" id="garage-mode-duel" aria-pressed="true">
+            <span class="garage-grid" aria-hidden="true"><i></i><i></i></span>
+            <strong>1v1 单挑</strong><small>自选双方车手，正面对决</small>
+          </button>
+          <button type="button" id="garage-mode-group" aria-pressed="false">
+            <span class="garage-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <strong>四车赛</strong><small>随机抽取 3 位电脑对手</small>
+          </button>
         </div>
-        <div class="garage-detail">
-          <div id="garage-selection" aria-live="polite" aria-atomic="true">
-            <div class="garage-identity">
-              <img id="garage-portrait" class="garage-portrait" alt="" width="128" height="128" decoding="async">
-              <div>
-                <div id="garage-team"></div><h3 id="garage-name"></h3>
-                <div class="garage-meta"><span id="garage-driver"></span><span id="garage-drive"></span></div>
-              </div>
-            </div>
-            <p id="garage-desc"></p>
+      </div>
+      <div data-garage-step="course" hidden>
+        <div id="garage-courses" role="group" aria-label="选择赛道">
+          <div id="garage-course-list"></div>
+          <p id="garage-course-info" aria-live="polite"></p>
+        </div>
+      </div>
+      <div data-garage-step="drivers" hidden>
+        <div class="garage-match" role="group" aria-label="选择要更换的车手">
+          <button type="button" id="garage-slot-player" aria-pressed="true" aria-controls="garage-roster">
+            <span>我方</span><b></b><strong></strong>
+          </button>
+          <i aria-hidden="true">VS</i>
+          <button type="button" id="garage-slot-rival" aria-pressed="false" aria-controls="garage-roster">
+            <span>对手</span><b></b><strong></strong>
+          </button>
+          <div id="garage-random" hidden>随机 3 位对手</div>
+        </div>
+        <div class="garage-showcase">
+          <div class="garage-stage" aria-hidden="true">
+            <div class="garage-stage-top"><span>车库预览</span><span id="garage-index"></span></div>
+            <div class="garage-platform"></div>
+            <canvas id="garage-preview" width="96" height="96"></canvas>
+            <div class="garage-stage-base"><span></span><span></span><span></span><span></span><span></span></div>
           </div>
-          <dl class="garage-stats" aria-label="车辆性能，满分为五">
-            <div><dt>极速</dt><dd data-garage-stat="speed"><span aria-hidden="true"></span><b></b></dd></div>
-            <div><dt>加速</dt><dd data-garage-stat="accel"><span aria-hidden="true"></span><b></b></dd></div>
-            <div><dt>抓地</dt><dd data-garage-stat="grip"><span aria-hidden="true"></span><b></b></dd></div>
-            <div><dt>漂移</dt><dd data-garage-stat="drift"><span aria-hidden="true"></span><b></b></dd></div>
-          </dl>
+          <div class="garage-detail">
+            <div id="garage-selection" aria-live="polite" aria-atomic="true">
+              <div class="garage-identity">
+                <img id="garage-portrait" class="garage-portrait" alt="" width="128" height="128" decoding="async">
+                <div>
+                  <div id="garage-team"></div><h3 id="garage-name"></h3>
+                  <div class="garage-meta"><span id="garage-driver"></span><span id="garage-drive"></span></div>
+                </div>
+              </div>
+              <p id="garage-desc"></p>
+            </div>
+            <dl class="garage-stats" aria-label="车辆性能，满分为五">
+              <div><dt>极速</dt><dd data-garage-stat="speed"><span aria-hidden="true"></span><b></b></dd></div>
+              <div><dt>加速</dt><dd data-garage-stat="accel"><span aria-hidden="true"></span><b></b></dd></div>
+              <div><dt>抓地</dt><dd data-garage-stat="grip"><span aria-hidden="true"></span><b></b></dd></div>
+              <div><dt>漂移</dt><dd data-garage-stat="drift"><span aria-hidden="true"></span><b></b></dd></div>
+            </dl>
+          </div>
         </div>
+        <p class="garage-instruction" id="garage-duel-tip">先点「我方」或「对手」，再选车。选中对方的车会互换。</p>
+        <p class="garage-instruction" id="garage-group-tip" hidden>选好自己的车，每场从其余车手中随机抽取 3 位。</p>
+        <div class="garage-roster" id="garage-roster" role="group" aria-label="全部可选车辆"></div>
       </div>
-      <p class="garage-instruction" id="garage-duel-tip">先点「我方」或「对手」，再选车。选中对方的车会互换。</p>
-      <p class="garage-instruction" id="garage-group-tip" hidden>选好自己的车，每场从其余车手中随机抽取 3 位。</p>
-      <div class="garage-roster" id="garage-roster" role="group" aria-label="全部可选车辆"></div>
       <footer class="garage-footer">
-        <div class="garage-hint"><span>‹ ›</span> 切换车辆 <i></i> <span>Enter</span> 确认出发</div>
-        <button type="button" id="garage-start" class="garage-start">开始对战 <span aria-hidden="true">›</span></button>
+        <div class="garage-hint"><span>‹ ›</span> 切换选项 <i></i> <span>Enter</span> 确认</div>
+        <button type="button" id="garage-next" class="garage-start">下一步 <span aria-hidden="true">›</span></button>
+        <button type="button" id="garage-start" class="garage-start" hidden>开始对战 <span aria-hidden="true">›</span></button>
       </footer>
     </div>
   </section>

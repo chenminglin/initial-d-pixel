@@ -13,6 +13,9 @@ export class Garage {
     this.onBack = onBack
     this.root = byId('garage')
     this.roster = byId('garage-roster')
+    this.panels = [...this.root.querySelectorAll('[data-garage-step]')]
+    this.indicators = [...this.root.querySelectorAll('[data-garage-indicator]')]
+    this.next = byId('garage-next')
     this.courses = courses
     this.courseList = byId('garage-course-list')
     this.courseList.textContent = ''
@@ -94,9 +97,14 @@ export class Garage {
       return button
     })
     this.confirm.addEventListener('click', () => {
-      if (this.match && !this.root.hidden) this.onStart(this.match.player, this.match.rival, this.mode, this.courseId)
+      if (this.root.hidden || this.step !== 'drivers' || !this.match || this.confirm.disabled) return
+      this.onStart(this.match.player, this.match.rival, this.mode, this.courseId)
     })
-    this.back.addEventListener('click', () => this.onBack())
+    this.next.addEventListener('click', () => {
+      if (this.root.hidden || this.step === 'drivers') return
+      this.showStep(this.step === 'mode' && this.courses.length ? 'course' : 'drivers')
+    })
+    this.back.addEventListener('click', () => this.previous())
     this.root.addEventListener('keydown', (event) => this.keydown(event))
     this.setMatch(initialId, initialRivalId, 'duel', initialCourseId)
   }
@@ -135,17 +143,48 @@ export class Garage {
   open() {
     if (!this.root.hidden) return
     this.root.hidden = false
+    this.showStep('mode')
+  }
+  previous() {
+    if (this.root.hidden) return
+    if (this.step === 'mode') this.onBack()
+    else this.showStep(this.step === 'drivers' && this.courses.length ? 'course' : 'mode')
+  }
+  showStep(step) {
+    this.stopPreview()
+    this.step = step
+    this.root.dataset.step = step
+    for (const panel of this.panels) {
+      panel.hidden = panel.dataset.garageStep !== step
+      if (!panel.hidden) panel.scrollTop = 0
+    }
+    for (const indicator of this.indicators) {
+      if (indicator.dataset.garageIndicator === step) indicator.setAttribute('aria-current', 'step')
+      else indicator.removeAttribute('aria-current')
+    }
+    const drivers = step === 'drivers'
+    this.next.hidden = drivers
+    this.confirm.hidden = !drivers
+    this.back.setAttribute('aria-label', step === 'mode' ? '返回' : '返回上一步')
     this.root.scrollTop = 0
-    if (this.buttons[this.selection]) this.buttons[this.selection].focus({ preventScroll: true })
+    const target = step === 'mode' ? this.modes[this.mode]
+      : step === 'course' ? this.courseButtons.find(button => button.dataset.course === this.courseId)
+      : this.buttons[this.selection]
+    const focus = target || this.back
+    focus.focus({ preventScroll: true })
+    if (!drivers) return
     this.facing = -0.65
     this.lastDraw = 0
     this.draw()
     if (!this.reducedMotion.matches) this.frame = requestAnimationFrame(this.animate)
   }
-  close() {
-    this.root.hidden = true
+  stopPreview() {
     if (this.frame) cancelAnimationFrame(this.frame)
     this.frame = 0
+  }
+  close() {
+    this.root.hidden = true
+    this.stopPreview()
   }
   select(id, focus = false, notify = true) {
     if (!this.match || !this.vehicles.some(v => v.id === id)) return false
@@ -198,11 +237,11 @@ export class Garage {
       button.tabIndex = n === index ? 0 : -1
     })
     this.facing = -0.65
-    if (!this.root.hidden) this.draw()
+    if (!this.root.hidden && this.step === 'drivers') this.draw()
   }
   animate(time) {
     this.frame = 0
-    if (this.root.hidden || this.reducedMotion.matches) return
+    if (this.root.hidden || this.step !== 'drivers' || this.reducedMotion.matches) return
     if (time - this.lastDraw >= 66) {
       this.facing += 0.034
       this.lastDraw = time
@@ -223,34 +262,31 @@ export class Garage {
     if (key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      this.onBack()
+      if (!event.repeat) this.previous()
     } else if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End') {
       event.preventDefault()
       event.stopPropagation()
-      if (this.courseList.contains(event.target)) {
-        const length = this.courses.length
-        const current = this.courseButtons.indexOf(event.target)
-        const next = key === 'Home' ? 0 : key === 'End' ? length - 1 :
-          (current + (key === 'ArrowLeft' ? -1 : 1) + length) % length
-        this.courseButtons[next].focus()
-        this.selectCourse(this.courses[next].id)
-        return
-      }
-      const length = this.vehicles.length
-      if (!length) return
-      const next = key === 'Home' ? 0 : key === 'End' ? length - 1 :
-        (this.selection + (key === 'ArrowLeft' ? -1 : 1) + length) % length
-      this.select(this.vehicles[next].id, true)
+      const cards = this.step === 'mode' ? Object.values(this.modes)
+        : this.step === 'course' ? this.courseButtons : this.buttons
+      if (!cards.length) return
+      const current = cards.findIndex(card => card.getAttribute('aria-pressed') === 'true')
+      const next = key === 'Home' ? 0 : key === 'End' ? cards.length - 1 :
+        (current + (key === 'ArrowLeft' ? -1 : 1) + cards.length) % cards.length
+      cards[next].focus()
+      cards[next].click()
     } else if (key === 'Enter' || key === ' ') {
       // Confirm from the roster; preserve native activation for the footer and back.
       event.stopPropagation()
-      if (key === 'Enter' && this.roster.contains(event.target)) {
+      if (event.repeat) event.preventDefault()
+      else if (key === 'Enter' && this.step === 'drivers' && this.roster.contains(event.target)) {
         event.preventDefault()
-        if (!event.repeat) this.confirm.click()
+        this.confirm.click()
       }
     } else if (key === 'Tab') {
-      const first = this.modes.duel
-      const last = this.confirm
+      const visible = [...this.root.querySelectorAll('button:enabled')].filter(button =>
+        button.tabIndex >= 0 && button.getClientRects().length > 0)
+      const first = visible[0]
+      const last = visible[visible.length - 1]
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault()
         last.focus()
