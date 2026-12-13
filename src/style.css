@@ -873,10 +873,10 @@ nav {
   align-items: center;
 }
 #garage .garage-header {
-  min-height: 74px;
-  padding: 5px 0 13px;
+  min-height: 48px;
+  padding: 0 0 4px;
   border-bottom: 1px solid #54729d;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 #garage .garage-kicker {
   color: #c6d9f0;
@@ -894,13 +894,6 @@ nav {
   box-shadow: 0 0 14px #ffb000b0;
 }
 #garage .garage-kicker b { color: #ffcf25; }
-#garage h2 {
-  margin: 7px 0 0;
-  font-size: 35px;
-  line-height: 1;
-  letter-spacing: .08em;
-  font-weight: 1000;
-}
 #garage button:focus-visible {
   outline: 2px solid #fff2a0;
   outline-offset: 3px;
@@ -1070,14 +1063,14 @@ nav {
 }
 #garage .garage-identity {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-columns: var(--garage-portrait-size, 106px) minmax(0, 1fr);
   gap: 12px;
   align-items: center;
 }
 #garage .garage-portrait {
   display: block;
-  width: 76px;
-  height: 76px;
+  width: var(--garage-portrait-size, 106px);
+  height: var(--garage-portrait-size, 106px);
   object-fit: cover;
   image-rendering: pixelated;
   border: 1px solid var(--garage-accent);
@@ -1198,8 +1191,9 @@ nav {
 }
 #garage .garage-car-portrait {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: var(--garage-thumb-size, 36px);
+  height: var(--garage-thumb-size, 36px);
+  flex-shrink: 0;
   object-fit: cover;
   image-rendering: pixelated;
   border: 1px solid #45618d;
@@ -1276,14 +1270,16 @@ nav {
 #change-car:hover { background: #203b65; }
 
 @media (max-width: 620px) {
-  #garage { padding-left: calc(13px + var(--l)); padding-right: calc(13px + var(--r)); }
-  #garage .garage-header { min-height: 63px; margin-bottom: 9px; padding-bottom: 9px; }
-  #garage h2 { font-size: 27px; }
+  #garage {
+    --garage-portrait-size: 86px;
+    --garage-thumb-size: 34px;
+    padding-left: calc(13px + var(--l));
+    padding-right: calc(13px + var(--r));
+  }
   #garage .garage-showcase { display: block; min-height: 0; }
   #garage .garage-stage { min-height: 174px; }
   #garage .garage-detail { padding: 10px 12px 12px; border-left: 0; border-top: 1px solid #44648f; }
-  #garage .garage-identity { grid-template-columns: 60px minmax(0, 1fr); gap: 10px; }
-  #garage .garage-portrait { width: 60px; height: 60px; }
+  #garage .garage-identity { gap: 10px; }
   #garage #garage-name { font-size: 21px; overflow-wrap: break-word; }
   #garage #garage-desc { min-height: 0; margin: 6px 0 8px; }
   #garage .garage-stats { grid-template-columns: 1fr 1fr; gap: 6px 13px; }
@@ -1291,15 +1287,18 @@ nav {
   #garage .garage-stats dd { gap: 4px; grid-template-columns: minmax(0, 1fr) 23px; }
   #garage .garage-roster { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 9px 0; }
   #garage .garage-car { min-height: 61px; }
-  #garage .garage-car-portrait { width: 18px; height: 18px; }
   #garage .garage-car strong { font-size: 17px; }
   #garage .garage-hint { display: none; }
   #garage .garage-start { width: 100%; min-width: 0; }
 }
 @media (max-height: 520px) and (min-width: 621px) {
-  #garage { padding-top: calc(7px + var(--t)); padding-bottom: calc(9px + var(--b)); }
-  #garage .garage-header { min-height: 52px; margin-bottom: 7px; padding-bottom: 6px; }
-  #garage h2 { margin-top: 4px; font-size: 25px; }
+  #garage {
+    --garage-portrait-size: 88px;
+    --garage-thumb-size: 32px;
+    padding-top: calc(7px + var(--t));
+    padding-bottom: calc(9px + var(--b));
+  }
+  #garage .garage-header { margin-bottom: 7px; }
   #garage .garage-showcase, #garage .garage-stage { min-height: 168px; }
   #garage .garage-detail { padding: 7px 11px; }
   #garage #garage-name { font-size: 22px; }
