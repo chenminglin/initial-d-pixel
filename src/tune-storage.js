@@ -3,7 +3,7 @@
 import { normalizeTune, tuningSlots } from './tuning.js'
 import { vehicleById } from './vehicles.js'
 import { audioLevels } from './audio-levels.js'
-import { createProgress, purchaseEquipment, settleRace } from './garage-economy.js'
+import { createProgress, LEGACY_FREE_EQUIPMENT_IDS, purchaseEquipment, settleRace } from './garage-economy.js'
 
 const key = 'akina.tunes.v1'
 const databaseName = 'akina-workshop'
@@ -61,12 +61,27 @@ export class TuneStore {
         this.db = await openDatabase()
         if (this.db) stored = await databaseRead(this.db)
       }
-      if (stored?.version === 1 && !this.progressChanged) this.progress = createProgress(stored.progress)
-      if (stored?.version === 1 && !this.audioChanged) this.audio = audioLevels(stored.audio)
-      if (stored?.version === 1 && stored.cars && typeof stored.cars === 'object') {
-        for (const [id, value] of Object.entries(stored.cars)) {
-          if (vehicleById(id) && !this.written.has(id)) this.cars.set(id, normalizeTune(id, value))
+      if (stored?.version !== 1 && stored?.version !== 2) return
+      if (!this.progressChanged) this.progress = createProgress(stored.progress)
+      if (!this.audioChanged) this.audio = audioLevels(stored.audio)
+      const oldOwned = new Set(this.progress.owned)
+      const oldCars = stored.cars && typeof stored.cars === 'object' ? stored.cars : {}
+      for (const [id, value] of Object.entries(oldCars)) {
+        if (!vehicleById(id)) continue
+        const profile = normalizeTune(id, value)
+        if (!this.written.has(id)) this.cars.set(id, profile)
+        if (stored.version === 1) {
+          for (const [slot, option] of Object.entries(profile)) {
+            const equipment = slot + ':' + option
+            if (LEGACY_FREE_EQUIPMENT_IDS.includes(equipment)) oldOwned.add(equipment)
+          }
         }
+      }
+      if (stored.version === 1) {
+        // Only parts actually fitted in v1 are grandfathered. Neither
+        // the existing paid items nor the credits balance are changed.
+        this.progress = createProgress({ ...this.progress, owned: [...oldOwned] })
+        await this.persist()
       }
     } catch (_) {
       // The workshop remains usable for the current session.
@@ -122,7 +137,7 @@ export class TuneStore {
     const write = async () => {
       const cars = {}
       this.cars.forEach((profile, vehicleId) => { cars[vehicleId] = profile })
-      const value = { version: 1, cars, audio: this.audio, progress: this.progress }
+      const value = { version: 2, cars, audio: this.audio, progress: this.progress }
       try {
         if (this.sdk?.setStorage) {
           const result = await this.sdk.setStorage({ key, data: JSON.stringify(value) })

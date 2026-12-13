@@ -1,28 +1,65 @@
 import { COURSES, courseById } from './course.js'
 
-// Purchases are permanent and shared by all vehicles. Milestones only open
-// the shop listing; they never spend points or replace a car's saved setup.
-function item(slot, option, name, category, price, description, requirement, unlock) {
-  return Object.freeze({ id: slot + ':' + option, slot, option, name, category, price, description, requirement, unlock })
+// Purchases are permanent across compatible vehicles. A milestone opens
+// the listing without spending points or changing any saved car.
+const categoryBySlot = {
+  paint: 'appearance', wheels: 'appearance', body: 'appearance',
+  engine: 'drive', gears: 'drive',
+  tires: 'handling', chassis: 'handling',
+  exhaust: 'sound', tip: 'sound',
+}
+const exclusive = Object.freeze(['ae86', 'fd3s'])
+const always = () => true
+function item(slot, option, name, price, description, requirement = '', unlock = always) {
+  const part = { id: slot + ':' + option, slot, option, name, category: categoryBySlot[slot], price, description, requirement, unlock }
+  if (part.id === 'paint:livery' || part.id === 'body:special') part.compatible = exclusive
+  return Object.freeze(part)
 }
 
+// Keep the old, freely selectable workshop set distinct from later additions.
+// Migration must not silently grant every future item without a milestone.
+const legacyParts = [
+  item('paint', 'midnight', '午夜蓝车漆', 60, '深蓝车身，适合夜间山路。'),
+  item('paint', 'ivory', '象牙白车漆', 60, '柔和的暖白色车身。'),
+  item('paint', 'crimson', '绯红车漆', 80, '换上醒目的红色车漆。'),
+  item('paint', 'livery', '专属涂装', 280, '为 AE86 和 FD3S 换上各自的专属拉花。'),
+  item('wheels', 'graphite', '石墨黑轮毂', 60, '深色轮毂，弱化轮圈反光。'),
+  item('wheels', 'silver', '亮银轮毂', 80, '亮色轮圈，与深色车身形成对比。'),
+  item('wheels', 'bronze', '古铜轮毂', 100, '暖铜色轮圈，带一点复古感。'),
+  item('body', 'lip', '前唇', 150, '加装前唇与侧裙，只改变外观。'),
+  item('body', 'wing', '运动尾翼', 240, '加装运动尾翼，不改变抓地力。'),
+  item('body', 'special', '专属套件', 420, 'AE86 和 FD3S 专属车身造型，不影响性能。'),
+  item('tip', 'dual', '双出尾嘴', 90, '只改变尾嘴外观，不改变声浪。'),
+  item('engine', 'sport', '运动引擎', 480, '加速 +3%、极速 +2.2%、抓地 −2.5%，引擎声改变。'),
+  item('gears', 'short', '短齿比', 120, '加速 +7.5%、极速 −0.5%，起步和出弯提速更快。'),
+  item('gears', 'long', '长齿比', 160, '极速 +1.3%、加速 −8%，适合长直道。'),
+  item('tires', 'grip', '抓地胎', 120, '抓地 +3%、漂移 −4%，弯中更能保速。'),
+  item('tires', 'drift', '漂移胎', 120, '漂移 +6%、抓地 −2%，短漂更容易攒出小喷。'),
+  item('chassis', 'grip', '抓地悬挂', 220, '抓地 +1.8%、漂移 −3%，普通转向响应更快。'),
+  item('chassis', 'drift', '漂移悬挂', 220, '漂移 +4%、抓地 −1.5%，漂移换向更快。'),
+  item('exhaust', 'street', '街道排气', 100, '声浪更低沉，不影响性能。'),
+  item('exhaust', 'race', '赛道排气', 180, '声浪更明亮、粗犷，不影响性能。'),
+]
+export const LEGACY_FREE_EQUIPMENT_IDS = Object.freeze(legacyParts.map(part => part.id))
+
 export const EQUIPMENT = Object.freeze([
-  item('paint', 'jade', '翡翠绿车漆', 'appearance', 100, '深绿色车身，保留原有细节。',
+  item('paint', 'jade', '翡翠绿车漆', 100, '深绿色车身，保留原有细节。',
     '完成首场比赛', p => p.finishes >= 1),
-  item('wheels', 'ice', '冰蓝轮毂', 'appearance', 250, '冷色轮圈，搭配深色车漆更醒目。',
+  item('wheels', 'ice', '冰蓝轮毂', 250, '冷色轮圈，搭配深色车漆更醒目。',
     '累计完赛 2 场', p => p.finishes >= 2),
-  item('body', 'ducktail', '鸭尾扰流板', 'appearance', 450, '低矮上翘的尾翼，只改变外观。',
+  item('body', 'ducktail', '鸭尾扰流板', 450, '低矮上翘的尾翼，只改变外观。',
     '赢得 1 场比赛', p => p.wins >= 1),
-  item('tip', 'titanium', '烧蓝钛尾嘴', 'appearance', 300, '烧蓝钛色尾嘴，只改变外观。',
+  item('tip', 'titanium', '烧蓝钛尾嘴', 300, '烧蓝钛色尾嘴，只改变外观。',
     '完成 1 场四车赛', p => p.group >= 1),
-  item('tires', 'touring', '山路胎', 'performance', 400, '抓地 +1.8%、漂移 +1.4%、加速 −1.5%。',
+  item('tires', 'touring', '山路胎', 400, '抓地 +1.8%、漂移 +1.4%、加速 −1.5%。',
     '完赛 2 条不同赛道', p => p.courses.length >= 2),
-  item('chassis', 'balanced', '山路悬挂', 'performance', 550, '抓地 +1.3%、漂移 +2%、极速 −1%。',
+  item('chassis', 'balanced', '山路悬挂', 550, '抓地 +1.3%、漂移 +2%、极速 −1%。',
     '全程不撞墙完赛', p => p.clean >= 1),
-  item('gears', 'mountain', '山路齿比', 'performance', 800, '加速 +4.5%、极速 −0.8%。',
+  item('gears', 'mountain', '山路齿比', 800, '加速 +4.5%、极速 −0.8%。',
     '完赛 3 条不同赛道', p => p.courses.length >= 3),
-  item('exhaust', 'deep', '低频排气', 'performance', 500, '声浪更低沉，不改变性能。',
+  item('exhaust', 'deep', '低频排气', 500, '声浪更低沉，不改变性能。',
     '困难难度完赛', p => p.hard >= 1),
+  ...legacyParts,
 ])
 
 const maxCredits = 9999999

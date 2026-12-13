@@ -2,7 +2,12 @@ import { EQUIPMENT, equipmentStatus } from './garage-economy.js'
 
 const byId = id => document.getElementById(id)
 const guidance = '购买后，在车手页点「改装我的车」安装。'
+const slotNames = {
+  paint: '车漆', wheels: '轮毂', body: '车身套件', tip: '尾嘴', engine: '引擎',
+  gears: '齿比', tires: '轮胎', chassis: '底盘', exhaust: '排气声浪',
+}
 const icons = {
+  engine: 'M2 9v9m0-4h3V9h3V6h8v3h3v3l3-2v9l-3-2v3H9l-4-4v-2M9 3h6m-3 0v3',
   paint: 'M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13ZM8 15q0 3 3 3',
   wheels: 'M12 2a10 10 0 1 0 .01 0ZM12 9a3 3 0 1 0 .01 0ZM12 3v6M3 9l6 2m-3 9 4-6m8 6-4-6m7-5-6 2',
   body: 'M2 6l20-3-2 5-8 1-2 8h6l2 3H4l1-3h2l2-8-7 1Z',
@@ -30,11 +35,17 @@ export class EquipmentShop {
     this.onBuy = onBuy
     this.list = byId('shop-list')
     this.message = byId('shop-message')
-    this.tabs = { appearance: byId('shop-appearance'), performance: byId('shop-performance') }
-    for (const [category, tab] of Object.entries(this.tabs)) {
+    this.tabs = {}
+    this.filters = byId('shop-slots')
+    for (const category of ['appearance', 'drive', 'handling', 'sound']) {
+      const tab = byId('shop-' + category)
+      const count = document.createElement('span')
+      const slots = new Set(EQUIPMENT.filter(item => item.category === category).map(item => item.slot))
+      tab.appendChild(count)
       tab.addEventListener('click', () => this.showCategory(category))
+      this.tabs[category] = { tab, count, slots }
     }
-    this.cards = EQUIPMENT.map(item => {
+    this.cards = [...EQUIPMENT].sort((a, b) => a.price - b.price).map(item => {
       const card = document.createElement('article')
       card.dataset.equipment = item.id
       card.dataset.slot = item.slot
@@ -45,7 +56,12 @@ export class EquipmentShop {
       const effect = document.createElement('p')
       effect.textContent = item.description
       const requirement = document.createElement('small')
-      requirement.textContent = '解锁条件：' + item.requirement
+      if (item.compatible?.length) {
+        const fit = document.createElement('strong')
+        fit.textContent = '仅 ' + item.compatible.map(id => id.toUpperCase()).join('、')
+        requirement.appendChild(fit)
+      }
+      requirement.append(item.requirement ? '解锁条件：' + item.requirement : '仅需积分')
       const buy = document.createElement('button')
       buy.type = 'button'
       buy.dataset.buy = item.id
@@ -57,7 +73,8 @@ export class EquipmentShop {
   }
 
   open() {
-    this.scroll = { appearance: 0, performance: 0 }
+    this.scroll = {}
+    this.selectedSlots = {}
     this.category = null
     this.refresh(this.getProgress())
     this.showCategory('appearance')
@@ -66,9 +83,34 @@ export class EquipmentShop {
   showCategory(category) {
     if (this.category) this.scroll[this.category] = this.list.scrollTop
     this.category = category
-    for (const [key, tab] of Object.entries(this.tabs)) tab.setAttribute('aria-pressed', String(key === category))
-    for (const { card, item } of this.cards) card.hidden = item.category !== category
-    this.list.scrollTop = this.scroll[category]
+    for (const [key, { tab }] of Object.entries(this.tabs)) tab.setAttribute('aria-pressed', String(key === category))
+    this.filters.textContent = ''
+    const { slots } = this.tabs[category]
+    this.filters.hidden = slots.size <= 1
+    if (!this.filters.hidden) {
+      for (const slot of ['all', ...slots]) {
+        const filter = document.createElement('button')
+        filter.type = 'button'
+        filter.dataset.shopSlot = slot
+        filter.textContent = slot === 'all' ? '全部' : slotNames[slot]
+        filter.setAttribute('aria-controls', 'shop-list')
+        filter.addEventListener('click', () => this.showSlot(slot))
+        this.filters.appendChild(filter)
+      }
+    }
+    this.showSlot(this.selectedSlots[category] || 'all')
+    this.list.scrollTop = this.scroll[category] || 0
+  }
+
+  showSlot(slot) {
+    this.selectedSlots[this.category] = slot
+    for (const button of this.filters.children) {
+      button.setAttribute('aria-pressed', String(button.dataset.shopSlot === slot))
+    }
+    for (const { card, item } of this.cards) {
+      card.hidden = item.category !== this.category || (slot !== 'all' && item.slot !== slot)
+    }
+    this.list.scrollTop = 0
     this.message.textContent = guidance
   }
 
@@ -82,6 +124,12 @@ export class EquipmentShop {
       buy.textContent = status === 'owned' ? '已拥有' : status === 'locked' ? '未解锁'
         : shortage > 0 ? '差 ' + shortage + ' CR' : '购买'
       buy.setAttribute('aria-label', item.name + '，' + item.price + ' CR，' + buy.textContent)
+    }
+    for (const [category, { count }] of Object.entries(this.tabs)) {
+      const items = this.cards.filter(({ item }) => item.category === category)
+      const owned = items.filter(({ card }) => card.dataset.status === 'owned').length
+      count.textContent = '已购 ' + owned + '/' + items.length
+      count.setAttribute('aria-label', '已拥有 ' + owned + ' 件，共 ' + items.length + ' 件')
     }
   }
 

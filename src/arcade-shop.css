@@ -32,7 +32,7 @@
   display: grid;
   flex: 1;
   min-height: 0;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   gap: 10px;
 }
 #garage .shop-head, #garage .shop-balance { display: flex; align-items: center; }
@@ -46,8 +46,8 @@
 #garage #shop-credits { font: italic bold 21px monospace; color: var(--amber); }
 #garage .shop-categories {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
 }
 #garage .shop-categories button {
   min-height: 44px;
@@ -63,7 +63,29 @@
   box-shadow: inset 0 -3px var(--amber);
   background: linear-gradient(115deg, #353025, #1c2730);
 }
+#garage .shop-categories button span {
+  display: inline-block;
+  margin-left: 8px;
+  font: bold 12px monospace;
+  color: var(--ice);
+}
+#garage #shop-slots { display: flex; gap: 5px; }
+#garage #shop-slots button {
+  padding: 0 14px;
+  min-height: 38px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: #c3d9ef;
+  background: #102239;
+  border: 1px solid var(--rule);
+}
+#garage #shop-slots button[aria-pressed='true'] {
+  color: var(--ice);
+  border-color: var(--ice);
+  background: #16354a;
+}
 #garage #shop-list {
+  grid-row: 4;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -114,6 +136,11 @@
   font-size: 12px;
   color: var(--ice);
 }
+#garage [data-equipment] small strong {
+  display: block;
+  color: var(--amber);
+  margin-bottom: 2px;
+}
 #garage [data-buy] {
   min-height: 44px;
   min-width: 92px;
@@ -137,12 +164,18 @@
 #garage [data-status='locked'] small { color: #ffc991; }
 #garage [data-status='owned'] [data-buy] { border-color: #396c70; color: #83e6d4; }
 #garage #shop-message {
+  grid-row: 5;
   border-top: 1px solid var(--rule);
   padding-top: 8px;
   margin: 0;
   color: #c9e4f6;
   font-size: 13px;
   line-height: 1.4;
+}
+@media (max-width: 710px), (max-height: 420px) {
+  #garage .shop-categories button { font-size: 13px; min-height: 48px; }
+  #garage .shop-categories button span { display: block; margin: 2px auto 0; font-size: 11px; }
+  #garage #shop-slots button { flex: 1; padding: 0 3px; min-height: 36px; font-size: 12px; }
 }
 @media (max-width: 559px) {
   #garage #shop-list { grid-template-columns: minmax(0, 1fr); }
@@ -157,8 +190,11 @@
   #garage [data-buy] { font-size: 13px; min-width: 80px; }
 }
 @media (max-height: 420px) and (min-width: 560px) {
-  #garage #equipment-shop { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
-  #garage #shop-list, #garage #shop-message { grid-column: 1 / -1; }
+  #garage #equipment-shop { grid-template-columns: minmax(210px, 2fr) minmax(0, 3fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  #garage #shop-list { grid-row: 3; }
+  #garage #shop-slots, #garage #shop-list, #garage #shop-message { grid-column: 1 / -1; }
+  #garage #shop-credits { font-size: 16px; }
+  #garage .shop-balance { font-size: 11px; gap: 3px; }
   #garage .shop-head { padding-right: 10px; }
-  #garage #shop-message { padding-top: 4px; font-size: 12px; }
+  #garage #shop-message { grid-row: 4; padding-top: 4px; font-size: 12px; }
 }

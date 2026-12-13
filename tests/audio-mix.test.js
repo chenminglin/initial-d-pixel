@@ -46,7 +46,7 @@ test('music and race effects are routed to independently controlled gain nodes',
 })
 
 test('old workshop saves default the volume; new saves preserve both channels and car setups', async () => {
-  let payload = JSON.stringify({ version: 1, cars: { ae86: { gears: 'short' } } })
+  let payload = JSON.stringify({ version: 1, cars: { ae86: { gears: 'short' }, fd3s: { exhaust: 'race' } } })
   const platform = { version: 9500, sdk: {
     getStorage: async () => ({ data: payload }),
     setStorage: async ({ data }) => {

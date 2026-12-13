@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  EQUIPMENT, createProgress, equipmentStatus, purchaseEquipment, settleRace,
+  EQUIPMENT, LEGACY_FREE_EQUIPMENT_IDS, createProgress, equipmentStatus, purchaseEquipment, settleRace,
 } from '../src/garage-economy.js'
+import { tuningSlots } from '../src/tuning.js'
+import { VEHICLES } from '../src/vehicles.js'
 import { COURSES } from '../src/course.js'
 import { Race } from '../src/race.js'
 import { driftDriver } from './drive-strategy.js'
@@ -11,18 +13,80 @@ const loss = { finish: 119.25, mode: 'duel', difficulty: 'easy', place: 2, cours
 const jade = 'paint:jade'
 const ids = EQUIPMENT.map(item => item.id)
 
-test('shop IDs and metadata are stable, unique and immutable', () => {
-  assert.ok(Object.isFrozen(EQUIPMENT))
-  assert.deepEqual(ids, ['paint:jade', 'wheels:ice', 'body:ducktail', 'tip:titanium',
-    'tires:touring', 'chassis:balanced', 'gears:mountain', 'exhaust:deep'])
+const milestones = {
+  'paint:jade': 100, 'wheels:ice': 250, 'body:ducktail': 450, 'tip:titanium': 300,
+  'tires:touring': 400, 'chassis:balanced': 550, 'gears:mountain': 800, 'exhaust:deep': 500,
+}
+const legacy = [
+  'paint:midnight', 'paint:ivory', 'paint:crimson', 'paint:livery',
+  'wheels:graphite', 'wheels:silver', 'wheels:bronze', 'body:lip', 'body:wing', 'body:special',
+  'tip:dual', 'engine:sport', 'gears:short', 'gears:long', 'tires:grip', 'tires:drift',
+  'chassis:grip', 'chassis:drift', 'exhaust:street', 'exhaust:race',
+]
+
+test('all non-stock equipment is unique and immutable, retaining original prices and migration IDs', () => {
+  assert.ok(Object.isFrozen(EQUIPMENT) && Object.isFrozen(LEGACY_FREE_EQUIPMENT_IDS))
+  assert.deepEqual([...LEGACY_FREE_EQUIPMENT_IDS].sort(), [...legacy].sort())
+  assert.deepEqual([...ids].sort(), [...legacy, ...Object.keys(milestones)].sort())
+  const categories = {
+    appearance: ['paint', 'wheels', 'body'], drive: ['engine', 'gears'],
+    handling: ['tires', 'chassis'], sound: ['tip', 'exhaust'],
+  }
   for (const item of EQUIPMENT) {
     assert.ok(Object.isFrozen(item))
     assert.equal(item.id, item.slot + ':' + item.option)
-    assert.ok(['appearance', 'performance'].includes(item.category))
-    assert.ok(item.name && item.description && item.requirement)
+    assert.ok(categories[item.category].includes(item.slot))
+    assert.ok(item.name && item.description)
     assert.ok(Number.isSafeInteger(item.price) && item.price > 0)
-    assert.equal(equipmentStatus(createProgress(), item), 'locked')
+    if (legacy.includes(item.id)) {
+      assert.equal(item.requirement, '')
+      assert.equal(equipmentStatus(createProgress(), item), 'available')
+      assert.equal(purchaseEquipment(null, item.id).status, 'insufficient')
+    } else {
+      assert.equal(item.price, milestones[item.id])
+      assert.ok(item.requirement)
+      assert.equal(equipmentStatus(createProgress(), item), 'locked')
+    }
+    if (['paint:livery', 'body:special'].includes(item.id)) {
+      assert.deepEqual(item.compatible, ['ae86', 'fd3s'])
+      assert.ok(Object.isFrozen(item.compatible))
+    } else assert.equal(item.compatible, undefined)
   }
+})
+
+test('each workshop option except stock maps to exactly one compatible purchase', () => {
+  for (const { id } of VEHICLES) {
+    const parts = []
+    for (const { id: slot, options } of tuningSlots(id)) {
+      assert.equal(options[0].id, 'stock')
+      assert.equal(options[0].equipment, undefined)
+      for (const part of options.slice(1)) {
+        assert.equal(part.equipment, slot + ':' + part.id)
+        parts.push(part.equipment)
+      }
+    }
+    const eligible = EQUIPMENT.filter(item => !item.compatible || item.compatible.includes(id))
+    assert.deepEqual(parts.sort(), eligible.map(item => item.id).sort(), id)
+  }
+})
+
+test('migrated legacy ownership is preserved without granting or consuming new milestones', () => {
+  const p = createProgress({ owned: [...LEGACY_FREE_EQUIPMENT_IDS, 'engine:sport', 'not:a-part'] })
+  assert.deepEqual([...p.owned].sort(), [...legacy].sort())
+  for (const id of legacy) assert.equal(purchaseEquipment(p, id).status, 'owned')
+  for (const id of Object.keys(milestones)) assert.equal(equipmentStatus(p, id), 'locked')
+  assert.deepEqual(settleRace(p, loss).newUnlocks.map(part => part.id), [jade])
+})
+
+test('the first easy finish funds a choice of basic visual, handling, drivetrain and sound parts', () => {
+  const { progress } = settleRace(null, loss)
+  for (const id of ['paint:midnight', 'wheels:graphite', 'gears:short', 'tires:drift', 'tires:grip', 'exhaust:street']) {
+    assert.equal(purchaseEquipment(progress, id).status, 'purchased', id)
+  }
+  const paint = purchaseEquipment(progress, 'paint:midnight')
+  assert.equal(purchaseEquipment(paint.progress, 'wheels:graphite').status, 'purchased')
+  assert.equal(purchaseEquipment(progress, 'engine:sport').status, 'insufficient')
+  assert.equal(purchaseEquipment(progress, 'body:special').status, 'insufficient')
 })
 
 test('fresh, legacy and damaged saves produce bounded, JSON-safe, independent progress', () => {
@@ -32,7 +96,7 @@ test('fresh, legacy and damaged saves produce bounded, JSON-safe, independent pr
     assert.deepEqual(createProgress(bad), empty)
   }
   const raw = { finishes: 2, credits: Infinity, wins: 4, clean: -3, group: '2', hard: 0.5,
-    courses: ['akina', 'akina', 'nope', 'akagi', 'myogi'], owned: [jade, false, jade, 'engine:sport', '__proto__'] }
+    courses: ['akina', 'akina', 'nope', 'akagi', 'myogi'], owned: [jade, false, jade, 'engine:invalid', '__proto__'] }
   const clean = createProgress(raw)
   assert.deepEqual(clean, { ...empty, finishes: 2, wins: 2, courses: ['akina', 'akagi'], owned: [jade] })
   assert.deepEqual(createProgress(JSON.parse(JSON.stringify(clean))), clean)
@@ -52,7 +116,7 @@ test('even an easy loss opens and funds a first purchase; buying is never automa
   assert.deepEqual(p, createProgress())
   assert.deepEqual(first.newUnlocks.map(item => item.id), [jade])
   assert.deepEqual(first.progress.owned, [])
-  assert.equal(equipmentStatus(first.progress, EQUIPMENT[0]), 'available')
+  assert.equal(equipmentStatus(first.progress, jade), 'available')
   const sale = purchaseEquipment(first.progress, jade)
   assert.equal(sale.status, 'purchased')
   assert.equal(sale.progress.credits, 20)
@@ -98,7 +162,7 @@ test('progress milestones work independently, only notify once, and respect rank
     unlocks.push(...round.newUnlocks.map(item => item.id))
     p = round.progress
   }
-  assert.deepEqual(unlocks.sort(), [...ids].sort())
+  assert.deepEqual(unlocks.sort(), Object.keys(milestones).sort())
   assert.equal(p.wins, 3)
   assert.equal(p.clean, 3)
   assert.equal(p.hard, 3)

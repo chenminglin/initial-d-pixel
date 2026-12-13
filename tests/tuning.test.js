@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalizeTune, tuneVehicle, tuningSlots } from '../src/tuning.js'
+import { EQUIPMENT } from '../src/garage-economy.js'
 import { Race } from '../src/race.js'
 import { COURSES } from '../src/course.js'
 import { VEHICLES, vehicleById } from '../src/vehicles.js'
@@ -24,6 +25,8 @@ test('metadata and option IDs are stable; incompatible parts are filtered per ca
       assert.equal(new Set(slot.options.map(o => o.id)).size, slot.options.length)
       for (const option of slot.options) {
         assert.ok(option.label && option.description)
+        assert.equal(option.equipment ?? null, option.id === 'stock' ? null : slot.id + ':' + option.id)
+        if (option.equipment) assert.ok(EQUIPMENT.some(item => item.id === option.equipment))
         assert.equal(normalizeTune(car.id, { [slot.id]: option.id })[slot.id], option.id)
       }
     }

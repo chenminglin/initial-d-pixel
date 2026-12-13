@@ -35,7 +35,40 @@ try {
     await click('back')
   }
   await page.goto(url)
+  // Isolated catalogue fixture: simulate previously earned credits, not ownership.
+  await page.locator('#start:enabled').waitFor()
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('akina-workshop', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('profiles')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      const tx = db.transaction('profiles', 'readwrite')
+      tx.objectStore('profiles').put({ version: 2, progress: { credits: 1500 } }, 'akina.tunes.v1')
+      tx.oncomplete = () => { db.close(); resolve() }
+      tx.onerror = () => { db.close(); reject(tx.error) }
+    }
+  }))
+  await page.reload()
   await enterDrivers()
+  await click('garage-tune')
+  assert.ok(await slot('paint').locator('option[value="crimson"]').isDisabled())
+  await click('garage-back')
+  await click('garage-shop')
+  for (const [category, parts] of [
+    ['appearance', ['paint:crimson', 'wheels:bronze', 'body:special']],
+    ['sound', ['tip:dual', 'exhaust:race']],
+    ['drive', ['gears:short']],
+    ['handling', ['tires:drift']],
+  ]) {
+    await click('shop-' + category)
+    for (const item of parts) {
+      const buy = page.locator('[data-buy="' + item + '"]')
+      await buy.tap()
+      await page.locator('[data-equipment="' + item + '"][data-status="owned"]').waitFor()
+    }
+  }
+  await click('garage-back')
   await click('garage-start')
   const stockTrack = await snapshot('#world')
   await leaveRace()
