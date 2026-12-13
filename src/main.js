@@ -255,7 +255,8 @@ function hud() {
     $('call').className = inTurn ? 'now' : ''
     const direction = dir < 0 ? 'left' : 'right'
     if ($('call').dataset.dir !== direction) $('call').dataset.dir = direction
-    text('turn', dir < 0 ? '◀ 左弯' : '右弯 ▶')
+    if ($('call').dataset.icon !== direction) $('call').dataset.icon = direction
+    text('turn', dir < 0 ? '左弯' : '右弯')
     text('guide', r.drifting ? '漂移中' : inTurn ? '方向＋漂移' : '前方弯道')
     const progress = inTurn ? (s - turn.start) / turn.length : clamp(1 - eta / 1.75)
     $('bar').firstChild.style.transform = 'scaleX(' + clamp(progress) + ')'
@@ -266,7 +267,8 @@ function hud() {
     const side = feature.side * view
     show('call', true)
     $('call').className = 'feature'
-    text('turn', fork ? '分岔' : side < 0 ? '◀ 左侧' : side > 0 ? '右侧 ▶' : '前方')
+    $('call').dataset.icon = fork || !side ? '' : side < 0 ? 'left' : 'right'
+    text('turn', fork ? '分岔' : side < 0 ? '左侧' : side > 0 ? '右侧' : '前方')
     text(
       'guide',
       fork
@@ -359,7 +361,7 @@ function loop(t) {
 function switchView() {
   view *= -1
   game.dataset.view = view < 0 ? 'down' : 'up'
-  text('view', view < 0 ? '↓ 向下' : '↑ 向上')
+  text('view-label', view < 0 ? '向下' : '向上')
   if (race) {
     race.view = view
     race.steer *= -1

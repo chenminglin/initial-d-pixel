@@ -19,6 +19,9 @@ test('one entry, packaged assets only, external classic JS', async () => {
     /\b(fetch|eval|import)\(|new Function|WebAssembly|XMLHttpRequest|localStorage|sessionStorage|WebSocket/,
   )
   assert.doesNotMatch(css + page, /https?:\/\//)
+  const appUI = await Promise.all(['index.html', 'src/main.js', 'src/style.css', 'src/arcade-garage.css']
+    .map(file => readFile(new URL('../' + file, import.meta.url), 'utf8')))
+  assert.doesNotMatch(appUI.join(''), /[\p{Extended_Pictographic}\p{Emoji_Presentation}\ufe0f\u2190-\u21ff\u25a0-\u27ff]/u)
   assert.match(script, /data:image\/png;base64/)
   assert.ok(files.includes('art/logo.png'))
   assert.equal(files.filter((file) => /^art[\\/]drivers[\\/][^\\/]+\.png$/.test(file)).length, 12)

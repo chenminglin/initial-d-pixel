@@ -109,6 +109,16 @@ nav {
   width: 23px;
   height: 23px;
 }
+.ui-icon {
+  display: inline-block;
+  vertical-align: -0.2em;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+nav #view .ui-icon { width: 12px; height: 12px; margin-right: 2px; }
+nav #pause .ui-icon { width: 19px; height: 19px; }
+#game[data-view='up'] #view .ui-icon { transform: rotate(180deg); }
 .square:active,
 .square:hover {
   background: #294686;
@@ -359,6 +369,18 @@ nav {
   color: #ffda3b;
   margin-right: 10px;
 }
+#call[data-icon='left'] #turn::before,
+#call[data-icon='right'] #turn::after {
+  content: '';
+  display: inline-block;
+  width: .58em;
+  height: .66em;
+  vertical-align: -.02em;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+#call[data-icon='left'] #turn::before { margin-right: .34em; transform: rotate(180deg); }
+#call[data-icon='right'] #turn::after { margin-left: .34em; }
 #call.now {
   background: #ffcf32;
   color: #0a132b;
@@ -946,7 +968,7 @@ nav {
   font-size: 13px;
   white-space: nowrap;
 }
-#garage .garage-back span { display: inline-block; color: #ffcf25; font-size: 19px; margin-right: 3px; }
+#garage .garage-back .ui-icon { color: #ffcf25; margin-right: 3px; }
 #garage .garage-back:hover { background: #152d52; }
 #garage [data-garage-step='mode'], #garage [data-garage-step='course'] {
   display: grid;
@@ -1391,9 +1413,7 @@ nav {
   font-weight: 900;
   white-space: nowrap;
 }
-#garage .garage-start span {
-  font: 900 23px monospace;
-  vertical-align: -2px;
+#garage .garage-start .ui-icon {
   margin-left: 6px;
 }
 #garage .garage-start:hover { background: #ffe064; }

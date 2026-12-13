@@ -27,9 +27,9 @@
   </section>
   <nav>
     <button id="help" aria-label="玩法说明" class="square">?</button>
-    <button id="view" class="square" aria-label="切换行驶视角">↓ 向下</button>
+    <button id="view" class="square" aria-label="切换行驶视角"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v11m-4-4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span id="view-label">向下</span></button>
     <button id="audio" aria-label="静音" class="square"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 9h4V7h2V5h2V3h3v18h-3v-2H8v-2H6v-2H2z"/><path class="on" d="M15 8h2v2h1v4h-1v2h-2zm3-4h2v2h2v3h1v6h-1v3h-2v2h-2v-3h2V7h-2z"/><path class="off" d="m16 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2"/></svg></button>
-    <button id="pause" aria-label="暂停" class="square" hidden>Ⅱ</button>
+    <button id="pause" aria-label="暂停" class="square" hidden><svg class="ui-icon ui-icon-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h3v12H4zm5 0h3v12H9z" fill="currentColor"/></svg></button>
   </nav>
   <section id="garage" role="dialog" aria-modal="true" aria-label="车库" hidden>
     <div class="garage-shell">
@@ -40,7 +40,7 @@
           <li data-garage-indicator="course"><b>2</b> 赛道</li>
           <li data-garage-indicator="drivers"><b>3</b> 车手</li>
         </ol>
-        <button type="button" id="garage-back" class="garage-back" aria-label="返回首页"><span aria-hidden="true">↖</span> 返回</button>
+        <button type="button" id="garage-back" class="garage-back" aria-label="返回首页"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3m4-4L3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg> 返回</button>
       </header>
       <div data-garage-step="mode">
         <div class="garage-modes" role="group" aria-label="比赛模式">
@@ -102,9 +102,9 @@
         <div class="garage-roster" id="garage-roster" role="group" aria-label="全部可选车辆"></div>
       </div>
       <footer class="garage-footer">
-        <div class="garage-hint"><span>‹ ›</span> 切换选项 <i></i> <span>Enter</span> 确认</div>
-        <button type="button" id="garage-next" class="garage-start">下一步 <span aria-hidden="true">›</span></button>
-        <button type="button" id="garage-start" class="garage-start" hidden>开始对战 <span aria-hidden="true">›</span></button>
+        <div class="garage-hint"><span>左右键</span> 切换选项 <i></i> <span>Enter</span> 确认</div>
+        <button type="button" id="garage-next" class="garage-start">下一步 <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button type="button" id="garage-start" class="garage-start" hidden>开始对战 <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       </footer>
     </div>
   </section>

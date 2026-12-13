@@ -134,7 +134,14 @@
 #garage .course-line { stroke-width: 4.2; filter: drop-shadow(0 0 3px #70d7fc48); }
 #garage [data-course] small { font-weight: bold; }
 #garage #garage-course-info { color: #caddf0; letter-spacing: .04em; }
-#garage #garage-course-info::before { content: '›› '; color: var(--amber); font-weight: bold; }
+#garage #garage-course-info::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 6px;
+  margin-right: 6px;
+  background: repeating-linear-gradient(110deg, var(--amber) 0 2px, transparent 2px 4px);
+}
 
 /* Driver selection keeps the vehicle’s own paint colour on the podium. */
 #garage .garage-match { background: var(--ink); box-shadow: 0 -2px var(--ink); }

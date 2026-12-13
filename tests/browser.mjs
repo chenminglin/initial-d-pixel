@@ -89,6 +89,8 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     assert.equal(await page.locator('#game').getAttribute('data-view'), 'down')
     await click('view')
     assert.equal(await page.locator('#game').getAttribute('data-view'), 'up')
+    assert.equal(await page.locator('#view-label').innerText(), '向上')
+    assert.equal(await page.locator('#view svg[aria-hidden="true"]').count(), 1)
     if (engine === chromium) await click('view')
     await click('help')
     assert.equal(await mode(), 'help')
@@ -235,6 +237,8 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
       )
     }
     await drive(31)
+    const turnLabel = await page.locator('#turn').innerText()
+    assert.doesNotMatch(turnLabel, /[\p{Extended_Pictographic}\u2190-\u21ff\u25a0-\u27ff]/u)
     await shot('racing')
     await drive(12)
     await shot('boost')
