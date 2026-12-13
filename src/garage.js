@@ -1,5 +1,6 @@
 const byId = (id) => document.getElementById(id)
 const pad = (n) => (n < 10 ? '0' : '') + n
+const portraitPath = (id) => './art/drivers/' + id + '.png'
 
 export class Garage {
   constructor({ vehicles, initialId, preview, onSelect, onStart, onBack }) {
@@ -12,6 +13,7 @@ export class Garage {
     this.roster = byId('garage-roster')
     this.confirm = byId('garage-start')
     this.back = byId('garage-back')
+    this.portrait = byId('garage-portrait')
     this.context = byId('garage-preview').getContext('2d')
     this.context.imageSmoothingEnabled = false
     this.reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false }
@@ -34,6 +36,9 @@ export class Garage {
       button.style.setProperty('--car-accent', vehicle.accent || '#ffcb2b')
       button.setAttribute('aria-pressed', 'false')
       button.tabIndex = -1
+      const top = document.createElement('span')
+      top.className = 'garage-car-top'
+      top.setAttribute('aria-hidden', 'true')
       const number = document.createElement('span')
       number.textContent = pad(index + 1)
       number.setAttribute('aria-hidden', 'true')
@@ -41,7 +46,14 @@ export class Garage {
       label.textContent = vehicle.shortName || vehicle.id.toUpperCase()
       const sub = document.createElement('small')
       sub.textContent = vehicle.driver || vehicle.name
-      button.append(number, label, sub)
+      const portrait = document.createElement('img')
+      portrait.className = 'garage-car-portrait'
+      portrait.alt = ''
+      portrait.width = portrait.height = 128
+      portrait.decoding = 'async'
+      portrait.src = portraitPath(vehicle.id)
+      top.append(number, portrait)
+      button.append(top, label, sub)
       button.addEventListener('click', () => this.select(vehicle.id, true))
       this.roster.appendChild(button)
       return button
@@ -79,6 +91,7 @@ export class Garage {
     }
     this.selection = index
     const vehicle = this.vehicles[index]
+    this.portrait.src = portraitPath(id)
     this.root.style.setProperty('--garage-accent', vehicle.accent || '#ffcb2b')
     this.fields.index.textContent = pad(index + 1) + ' / ' + pad(this.vehicles.length)
     for (const name of ['team', 'name', 'driver', 'drive', 'desc']) {

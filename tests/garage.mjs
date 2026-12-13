@@ -22,10 +22,20 @@ try {
   assert.equal(await selected(), 'ae86')
   assert.equal(await page.locator('.garage-car:visible').count(), 12)
   assert.equal(await page.locator('.garage-page').count(), 0)
+  await page.waitForFunction(() => {
+    const thumbs = [...document.querySelectorAll('.garage-car-portrait')]
+    return thumbs.length === 12 && thumbs.every((img) => img.complete && img.naturalWidth === 128)
+  })
+  assert.equal(new Set(await page.locator('.garage-car-portrait').evaluateAll((images) => images.map(({ src }) => src))).size, 12)
   const fingerprints = new Set()
   const ratings = new Set()
   for (const id of ids) {
     assert.equal(await selected(), id)
+    assert.equal(await page.locator('#garage-portrait').getAttribute('src'), './art/drivers/' + id + '.png')
+    await page.waitForFunction(() => {
+      const image = document.querySelector('#garage-portrait')
+      return image.complete && image.naturalWidth === 128
+    })
     assert.equal(await page.locator('.garage-car[aria-pressed="true"]:visible').count(), 1)
     assert.equal(await page.locator('.garage-car:visible').count(), 12)
     const png = await page.locator('#garage-preview').evaluate((c) => {
@@ -63,6 +73,7 @@ try {
     await mobile.locator('.garage-car[data-vehicle="ea11r"]').tap()
     assert.equal(await mobile.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle'), 'ea11r')
     assert.equal(await mobile.locator('.garage-car:visible').count(), 12)
+    assert.equal(await mobile.locator('#garage-portrait').getAttribute('src'), './art/drivers/ea11r.png')
     if (viewport.width === 390) await mobile.screenshot({ path: 'checks/garage-expanded-phone.png', fullPage: true })
     await mobile.locator('#garage-start').tap()
     await mobile.locator('#game[data-mode="count"][data-vehicle="ea11r"]').waitFor()
