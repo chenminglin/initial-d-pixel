@@ -8,6 +8,9 @@ import { World } from './world.js'
 import { Sound } from './audio.js'
 import { Platform } from './platform.js'
 import { Garage } from './garage.js'
+import { TuningGarage } from './tuning-garage.js'
+import { tuneVehicle } from './tuning.js'
+import { TuneStore } from './tune-storage.js'
 import { DriverHUD } from './driver-hud.js'
 import { DEFAULT_VEHICLE, VEHICLES, randomRivals, rivalVehicleFor, vehicleById } from './vehicles.js'
 
@@ -17,7 +20,8 @@ const game = $('game'),
   ctx = screen.getContext('2d', { alpha: false })
 const sound = new Sound(),
   platform = new Platform(game),
-  driverHud = new DriverHUD()
+  driverHud = new DriverHUD(),
+  tunes = new TuneStore()
 let scene,
   art,
   world,
@@ -35,6 +39,7 @@ let garage,
   selectedRival = rivalVehicleFor(DEFAULT_VEHICLE.id),
   selectedCourse = DEFAULT_COURSE,
   selectedRaceMode = 'duel',
+  activeTune,
   raceVehicles = [],
   markers = [],
   lastRankOrder = ''
@@ -54,7 +59,9 @@ function recordText() {
   const best = platform.bestFor(selectedCourse.id)
   text('best', isFinite(best) ? selectedCourse.name + '纪录  ' + format(best) : '')
 }
-platform.init(COURSES.map(course => course.id)).then(recordText)
+const courseIds = COURSES.map(course => course.id)
+const storedSettings = platform.init(courseIds.concat(courseIds.map(id => id + '.tuned')))
+  .then(() => tunes.load(platform)).then(recordText)
 function resize() {
   if (!art) return
   const ratio = game.clientWidth / game.clientHeight
@@ -122,19 +129,21 @@ function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMod
   const group = selectedRaceMode === 'group'
   selectedRival = rivalVehicleFor(selectedVehicle.id, group ? selectedRival.id : rivalId)
   const opponents = group ? randomRivals(selectedVehicle.id) : [selectedRival]
+  activeTune = tuneVehicle(selectedVehicle, tunes.get(selectedVehicle.id))
   raceVehicles = [selectedVehicle, ...opponents]
   lastRankOrder = ''
   stop()
   world.setCourse(selectedCourse)
-  world.setVehicle(selectedVehicle.id, opponents.map((vehicle) => vehicle.id))
+  world.setVehicle(selectedVehicle.id, opponents.map((vehicle) => vehicle.id), activeTune.visual)
   driverHud.setDrivers(selectedVehicle, group ? null : selectedRival)
   world.reset()
   game.dataset.vehicle = selectedVehicle.id
+  game.dataset.tuning = activeTune.performanceModified ? 'modified' : 'stock'
   game.dataset.course = selectedCourse.id
   game.dataset.raceMode = selectedRaceMode
   game.dataset.rivalVehicle = group ? '' : selectedRival.id
   game.dataset.rivalVehicles = opponents.map((vehicle) => vehicle.id).join(',')
-  race = new Race(selectedVehicle.physics, group ? opponents.map((vehicle) => vehicle.physics) : selectedRival.physics, selectedCourse)
+  race = new Race(activeTune.physics, group ? opponents.map((vehicle) => vehicle.physics) : selectedRival.physics, selectedCourse)
   for (const marker of markers.slice(1)) marker.remove()
   markers = [$('rival')]
   for (let i = 1; i < opponents.length; i++) {
@@ -152,6 +161,7 @@ function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMod
   lastJudged = null
   clearInputs()
   slow = 0
+  sound.configure(selectedVehicle.id, activeTune.sound)
   sound.start()
   sound.tone(523)
   setMode('count')
@@ -176,8 +186,11 @@ function finish() {
   const group = selectedRaceMode === 'group'
   const { id: courseId, name: courseName, bends } = race.course
   sound.finish(win)
-  const best = race.finish < platform.bestFor(courseId)
-  platform.record(race.finish, courseId)
+  const tuned = activeTune.performanceModified
+  const scoreKey = tuned ? courseId + '.tuned' : courseId
+  const recordLabel = courseName + (tuned ? '改装纪录' : '纪录')
+  const best = race.finish < platform.bestFor(scoreKey)
+  platform.record(race.finish, scoreKey)
   text('heading', group ? win ? '四车赛夺冠！' : '四车赛 · 第 ' + place + ' 名' : win ? '冲线胜利！' : '惜败对手')
   text('continue', group ? '随机对手，再跑一局' : '同一对阵再来一局')
   text('change-car', group ? '返回车库' : '调整对阵')
@@ -192,14 +205,14 @@ function finish() {
       (row.projected ? '预计 ' : '') + format(row.finish),
     ]),
     ['完美漂移', race.perfect + ' / ' + bends.length],
-    [courseName + '纪录', format(platform.bestFor(courseId))],
+    [recordLabel, format(platform.bestFor(scoreKey))],
   ] : [
     ['本局对阵', selectedVehicle.shortName + ' vs ' + selectedRival.shortName],
     [best ? '完赛时间 · 新纪录' : '完赛时间', format(race.finish)],
     [win ? '领先' : '落后', Math.abs(delta).toFixed(2) + ' 秒'],
     ['完美漂移', race.perfect + ' / ' + bends.length],
     ['最高连击', race.longest + ' ×'],
-    [courseName + '纪录', format(platform.bestFor(courseId))],
+    [recordLabel, format(platform.bestFor(scoreKey))],
   ]
   for (const [label, value] of rows) {
     const p = document.createElement('p'),
@@ -431,9 +444,13 @@ $('back').addEventListener('click', () => {
   setMode('home')
 })
 window.addEventListener('resize', resize)
-window.addEventListener('blur', pause)
+window.addEventListener('blur', () => {
+  pause()
+  sound.stopAudition()
+})
 function hide() {
   pause()
+  sound.stopAudition()
   stop()
   sound.stop()
 }
@@ -457,17 +474,31 @@ async function boot() {
       'snow0', 'snow1', 'snow2', 'snow3',
     ])
     world = new World(stacks)
+    const workshop = new TuningGarage({
+      preview: (id, angle, visual) => world.previewVehicle(id, angle, visual),
+      audition: (vehicle, parts) => sound.audition(vehicle.id, parts),
+      stopAudition: () => sound.stopAudition(),
+      onSave: async (id, tune) => {
+        const saved = await Promise.race([tunes.save(id, tune), new Promise(resolve => setTimeout(() => resolve(false), 700))])
+        if (garage.step === 'tuning' && garage.match?.player === id && workshop.pending === tune) garage.returnFromTune()
+        return saved
+      },
+    })
     garage = new Garage({
       vehicles: VEHICLES,
       courses: COURSES,
       initialId: selectedVehicle.id,
       initialRivalId: selectedRival.id,
       initialCourseId: selectedCourse.id,
-      preview: (id, angle) => world.previewVehicle(id, angle),
+      preview: (id, angle, player) => world.previewVehicle(id, angle,
+        player ? tuneVehicle(vehicleById(id), tunes.get(id)).visual : undefined),
+      workshop,
+      getTune: id => tunes.get(id),
       onSelect: () => {},
       onStart: start,
       onBack: leaveGarage,
     })
+    await Promise.race([storedSettings, new Promise(resolve => setTimeout(resolve, 850))])
     ready = true
     span.textContent = '选车挑战'
   } catch (e) {

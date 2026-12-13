@@ -1,0 +1,162 @@
+/* Workshop: keep the preview and actions stationary while parts scroll. */
+#garage:not([data-step='drivers']) #garage-tune,
+#garage[data-step='tuning'] .garage-footer { display: none; }
+#garage #garage-tune, #garage #tune-reset, #garage .tune-switch button {
+  min-height: 44px;
+  padding: 0 12px;
+  background: #11283f;
+  color: #d7eaf8;
+  border: 1px solid var(--rule);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#garage #garage-tune {
+  color: var(--ice);
+  border-color: #43889f;
+  margin-left: auto;
+}
+#garage[data-step='drivers'] #garage-start { width: auto; }
+@media (max-width: 690px) {
+  #garage[data-step='drivers'] .garage-hint { display: none; }
+  #garage[data-step='drivers'] #garage-start { flex: 1; min-width: 0; }
+}
+#garage[data-step='tuning'] .garage-shell { height: 100%; min-height: 310px; }
+#garage #tune-shop {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+#garage .tune-summary, #garage .tune-controls, #garage .tune-car {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+#garage .tune-summary {
+  border: 1px solid var(--rule);
+  background: #0e1f32;
+}
+#garage .tune-car { flex: 1; }
+#garage .tune-title, #garage .tune-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+#garage #tune-car-name { color: var(--amber); font: italic 900 18px monospace; }
+#garage #tune-shop .garage-stage { min-height: 0; flex: 1; }
+#garage #tune-preview {
+  position: absolute;
+  width: 100%;
+  height: 112%;
+  top: -10%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 8px 4px #030a14a0);
+}
+#garage .tune-caption span { color: #b2c7da; font-size: 11px; }
+#garage #tune-stats { margin: 0; padding: 0 12px 8px; }
+#garage #tune-stats div {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  column-gap: 5px;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 13px;
+  border-top: 1px solid #27445f;
+}
+#garage #tune-stats dd { text-align: right; margin: 0; font: bold 14px monospace; }
+#garage [data-direction='same'] { color: #97afc5; }
+#garage [data-direction='up'] { color: var(--ice); }
+#garage [data-direction='down'] { color: #ff9879; }
+#garage .tune-switch { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 5px; margin-bottom: 8px; }
+#garage .tune-switch button[aria-pressed='true'] {
+  color: var(--amber);
+  border-color: var(--amber);
+  box-shadow: inset 0 -3px var(--amber);
+}
+#garage #tune-listen { color: var(--ice); }
+#garage #tune-listen[aria-pressed='true'] { border-color: var(--ice); box-shadow: inset 0 -3px var(--ice); }
+#garage #tune-parts {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #549ab8 #122333;
+  scrollbar-width: thin;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-content: start;
+}
+#garage #tune-parts > div {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border: 1px solid #294761;
+  background: linear-gradient(135deg, #11273b, #0b1a2b);
+}
+#garage #tune-parts .tune-changed { border-color: #5794b0; }
+#garage #tune-parts label { color: #cdd9e5; font-size: 13px; font-weight: 700; }
+#garage [data-tune-slot] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 6px 0;
+  padding: 0 6px;
+  color-scheme: dark;
+  background: #081526;
+  color: white;
+  border: 1px solid #456480;
+  border-radius: 0;
+  font: 700 16px sans-serif;
+}
+#garage .tune-changed select { color: var(--ice); }
+#garage #tune-parts small { color: #b5cbe0; font-size: 12px; line-height: 1.45; }
+#garage .tune-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+}
+#garage #tune-status { color: #bad6ea; font-size: 12px; margin-right: auto; }
+#garage #tune-save { min-width: 145px; }
+@media (max-width: 620px) and (orientation: portrait) {
+  #garage #tune-shop {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(130px, 23vh, 210px) minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  #garage .tune-summary { flex-direction: row; }
+  #garage .tune-telemetry { flex: 1; min-width: 145px; align-self: center; }
+  #garage .tune-caption, #garage .tune-title { padding: 6px; font-size: 12px; }
+  #garage #tune-car-name { font-size: 14px; }
+  #garage #tune-stats { padding: 0 6px; }
+  #garage #tune-stats div { padding: 4px 0; font-size: 12px; }
+  #garage #tune-stats dd { font-size: 12px; }
+  #garage .tune-actions { display: grid; grid-template-columns: 1fr 1.45fr; gap: 6px; padding-top: 4px; }
+  #garage #tune-status { grid-column: 1 / -1; }
+  #garage #tune-parts > div { padding: 7px; }
+  #garage #tune-parts small { font-size: 11px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #garage[data-step='tuning'] .garage-shell { min-height: 260px; }
+  #garage #tune-shop { gap: 6px 10px; }
+  #garage .tune-title { padding: 3px 8px; font-size: 12px; }
+  #garage #tune-car-name { font-size: 14px; }
+  #garage .tune-caption { padding: 2px 8px; font-size: 11px; }
+  #garage #tune-stats { display: grid; grid-template-columns: 1fr 1fr; padding: 0 6px; gap: 0 8px; }
+  #garage #tune-stats div { grid-template-columns: auto 1fr auto; padding: 3px 0; font-size: 11px; }
+  #garage #tune-stats dd { font-size: 11px; }
+  #garage .tune-actions { padding-top: 5px; }
+  #garage #tune-save { width: auto; }
+  #garage #tune-parts > div { padding: 6px; }
+  #garage #tune-parts small { font-size: 11px; }
+}

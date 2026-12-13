@@ -109,19 +109,29 @@ export class World {
       this.rows.push({ s, center, marks, props, kind, inside: kind === 'tunnel' })
     }
   }
-  modelFor(id) {
+  modelFor(id, visual) {
     const key = VEHICLES.some((car) => car.id === id) ? id : DEFAULT_VEHICLE.id
+    if (visual) {
+      const parts = [visual.paint, visual.wheels, visual.body, visual.tip]
+      if (parts.some(part => part && part !== 'stock')) {
+        // Keep just one tuned preview. Active races hold their own reference.
+        const signature = JSON.stringify([key, ...parts])
+        if (this.tuned?.signature !== signature)
+          this.tuned = { signature, model: new Car(this.carArt, 'vehicle-' + key, 'snow', visual) }
+        return this.tuned.model
+      }
+    }
     if (!this.garageModels.has(key)) {
       this.garageModels.set(key, new Car(this.carArt, 'vehicle-' + key, 'snow'))
     }
     return this.garageModels.get(key)
   }
-  setVehicle(id, rivalId) {
+  setVehicle(id, rivalId, visual) {
     const opponents = Array.isArray(rivalId) ? rivalId : [rivalVehicleFor(id, rivalId).id]
-    this.models = [id, ...opponents].map((key) => this.modelFor(key))
+    this.models = [this.modelFor(id, visual), ...opponents.map((key) => this.modelFor(key))]
   }
-  previewVehicle(id, angle) {
-    return this.modelFor(id).render(angle, 0, 0, 0)
+  previewVehicle(id, angle, visual) {
+    return this.modelFor(id, visual).render(angle, 0, 0, 0)
   }
   reset() {
     this.skids = []

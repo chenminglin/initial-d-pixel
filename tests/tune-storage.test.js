@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { TuneStore } from '../src/tune-storage.js'
+import { engineVoice } from '../src/audio.js'
+
+test('workshop stores each car separately and ignores unknown or invalid parts', async () => {
+  let value = JSON.stringify({ version: 1, cars: { ae86: { paint: 'bad', gears: 'short' }, XXX: {} } })
+  const platform = { version: 9500, sdk: {
+    getStorage: async () => ({ data: value }),
+    setStorage: async ({ data }) => {
+      value = data
+      return { errMsg: 'setStorage:ok' }
+    },
+  } }
+  const store = new TuneStore()
+  await store.load(platform)
+  assert.equal(store.get('ae86').paint, 'stock')
+  assert.equal(store.get('ae86').gears, 'short')
+  assert.equal(await store.save('unknown', {}), false)
+  await Promise.all([store.save('fd3s', { exhaust: 'race' }), store.save('ae86', { paint: 'crimson' })])
+  const second = new TuneStore()
+  await second.load(platform)
+  assert.equal(second.get('fd3s').exhaust, 'race')
+  assert.equal(second.get('fd3s').paint, 'stock')
+  assert.equal(second.get('ae86').paint, 'crimson')
+  assert.equal(second.get('ae86').exhaust, 'stock')
+  assert.deepEqual(Object.keys(JSON.parse(value).cars).sort(), ['ae86', 'fd3s'])
+})
+
+test('engine and exhaust alter timbre and response, while exterior IDs do not', () => {
+  const stock = engineVoice('ae86')
+  assert.deepEqual(engineVoice('ae86', { tip: 'dual', paint: 'crimson' }), stock)
+  assert.notDeepEqual(engineVoice('fd3s'), stock)
+  assert.ok(engineVoice('ae86', { exhaust: 'street' }).cutoff < stock.cutoff)
+  assert.ok(engineVoice('ae86', { exhaust: 'race' }).cutoff > stock.cutoff)
+  assert.ok(engineVoice('ae86', { engine: 'sport' }).pull > stock.pull)
+})

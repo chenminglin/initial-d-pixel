@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { normalizeTune, tuneVehicle, tuningSlots } from '../src/tuning.js'
+import { Race } from '../src/race.js'
+import { COURSES } from '../src/course.js'
+import { VEHICLES, vehicleById } from '../src/vehicles.js'
+import { driftDriver } from './drive-strategy.js'
+
+const ae86 = vehicleById('ae86')
+const stock = {
+  paint: 'stock', wheels: 'stock', body: 'stock', tip: 'stock',
+  engine: 'stock', gears: 'stock', tires: 'stock', chassis: 'stock', exhaust: 'stock',
+}
+const driftSetup = { gears: 'short', tires: 'drift', chassis: 'drift' }
+
+test('metadata and option IDs are stable; incompatible parts are filtered per car', () => {
+  for (const car of VEHICLES) {
+    const slots = tuningSlots(car.id)
+    assert.deepEqual(slots.map(s => s.id), Object.keys(stock))
+    for (const slot of slots) {
+      assert.ok(slot.label && ['appearance', 'performance'].includes(slot.group))
+      assert.ok(Object.isFrozen(slot.options))
+      assert.equal(slot.options[0].id, 'stock')
+      assert.equal(new Set(slot.options.map(o => o.id)).size, slot.options.length)
+      for (const option of slot.options) {
+        assert.ok(option.label && option.description)
+        assert.equal(normalizeTune(car.id, { [slot.id]: option.id })[slot.id], option.id)
+      }
+    }
+    const exclusive = ['ae86', 'fd3s'].includes(car.id)
+    const { paint, body, wheels } = normalizeTune(car.id, { paint: 'livery', body: 'special', wheels: 'bronze' })
+    assert.equal(paint, exclusive ? 'livery' : 'stock')
+    assert.equal(body, exclusive ? 'special' : 'stock')
+    assert.equal(wheels, 'bronze')
+  }
+})
+
+test('corrupt saves cannot inject physics; unknown parts reset independently', () => {
+  const inherited = Object.create({ engine: 'sport', exhaust: 'race' })
+  for (const raw of [null, undefined, true, 4, 'sport', ['short'], inherited, Object.create(null)]) {
+    assert.deepEqual(normalizeTune(ae86.id, raw), stock)
+  }
+  const raw = JSON.parse('{"__proto__":{"engine":"sport"},"speed":9,"engine":"toString","gears":["short"],"tires":17,"chassis":{},"paint":"ivory"}')
+  const result = tuneVehicle(ae86, raw)
+  assert.deepEqual(result.tune, { ...stock, paint: 'ivory' })
+  assert.equal(result.performanceModified, false)
+  assert.equal(result.physics, ae86.physics)
+  result.tune.paint = 'crimson'
+  assert.equal(raw.paint, 'ivory')
+  assert.equal(normalizeTune(ae86.id).paint, 'stock')
+})
+
+test('stock identity and record class survive every cosmetic and sound-only part on all cars', () => {
+  for (const car of VEHICLES) {
+    assert.deepEqual(tuneVehicle(car).tune, stock)
+    for (const exhaust of ['stock', 'street', 'race']) {
+      const visual = { paint: 'crimson', body: 'wing', tip: 'dual', wheels: 'silver' }
+      const setup = tuneVehicle(car, { ...visual, exhaust })
+      assert.equal(setup.physics, car.physics)
+      assert.equal(setup.performanceModified, false)
+      assert.deepEqual(setup.visual, visual)
+      assert.deepEqual(setup.sound, { engine: 'stock', exhaust })
+      assert.deepEqual(new Race(setup.physics).physics, car.physics)
+    }
+  }
+})
+
+test('all 648 car and performance combinations stay inside Race bounds without clamping', () => {
+  let count = 0
+  for (const vehicle of VEHICLES) {
+    for (const engine of ['stock', 'sport'])
+      for (const gears of ['stock', 'short', 'long'])
+        for (const tires of ['stock', 'drift', 'grip'])
+          for (const chassis of ['stock', 'drift', 'grip']) {
+            const raw = { engine, gears, tires, chassis }
+            const setup = tuneVehicle(vehicle, raw)
+            assert.equal(setup.performanceModified, Object.values(raw).some(v => v !== 'stock'))
+            assert.equal(setup.sound.engine, engine)
+            assert.ok(Object.values(setup.physics).every(v => v > 0.8 && v < 1.25))
+            assert.deepEqual(new Race(setup.physics).physics, setup.physics)
+            assert.deepEqual(tuneVehicle(vehicle, setup.tune).physics, setup.physics)
+            count++
+          }
+  }
+  assert.equal(count, 648)
+})
+
+test('AE86 short gears launch harder; drift setup rewards short slides, not straight speed', () => {
+  const simulate = raw => {
+    const r = new Race(tuneVehicle(ae86, raw).physics)
+    for (let i = 0; i < 100; i++) r.tick()
+    const launch = r.player.speed
+    r.press()
+    r.slideTime = 0.30
+    r.release()
+    return { launch, charge: r.charge, bot: r.bot, ...r.physics }
+  }
+  const standard = simulate({})
+  const drift = simulate(driftSetup)
+  const grip = simulate({ gears: 'long', tires: 'grip', chassis: 'grip' })
+  assert.ok(drift.launch > standard.launch && standard.launch > grip.launch)
+  assert.ok(drift.speed < standard.speed && standard.speed < grip.speed)
+  assert.ok(drift.grip < standard.grip && standard.grip < grip.grip)
+  assert.ok(drift.drift > standard.drift && standard.drift > grip.drift)
+  assert.ok(drift.charge > 0 && standard.charge === 0 && grip.charge === 0)
+  assert.deepEqual(drift.bot, standard.bot)
+  assert.deepEqual(grip.bot, standard.bot)
+})
+
+test('clean full-course drifting remains viable with short gearing on all cars and courses', () => {
+  for (const course of COURSES) {
+    for (const car of VEHICLES) {
+      const setup = tuneVehicle(car, driftSetup)
+      const race = new Race(setup.physics, undefined, course)
+      const drive = driftDriver(0, 1, true)
+      while (!race.finish && race.time < 140) {
+        drive(race)
+        race.tick()
+      }
+      const label = course.id + ' ' + car.id
+      assert.ok(race.finish && race.report().win, label)
+      assert.equal(race.hits, 0, label)
+      assert.equal(race.perfect, course.bends.length, label)
+    }
+  }
+})

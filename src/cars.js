@@ -1,17 +1,145 @@
 import { canvas, cos, sin, round } from './draw.js'
 
-// Decode stacked layers once. Cull interior voxels; coordinates stay in local model space.
-function shell(img, w, h, zCount) {
+// Same paint and lower-panel pigments as tools/initial-d-cars.py. Match
+// generated shades exactly so glass, lamps, door lettering and trim survive.
+// The last two values are the bumper planes in the original slice.
+const profiles = {
+  ae86: [0xdce5eb, null, 4, 132],
+  fc3s: [0xedf0f0, 0xb9c3c9, 2, 133],
+  fd3s: [0xffc329, 0xd28112, 1, 135],
+  r32: [0x42474e, 0x262a32, 0, 135],
+  s13: [0x92b1a5, 0x68757a, 3, 132],
+  eg6: [0xe52e3a, 0xa51d2b, 10, 126],
+  sileighty: [0x575abd, 0x343378, 4, 133],
+  evo3: [0x393b42, 0x272830, 0, 135],
+  sw20: [0x514e80, 0x34334f, 6, 129],
+  ap1: [0x324f7e, 0x212d51, 4, 134],
+  gc8: [0x3154a8, 0x20356b, 2, 134],
+  ea11r: [0xc74442, 0x8e262b, 18, 119],
+}
+const paints = { midnight: 0x304879, ivory: 0xffecd0, crimson: 0xd52b48 }
+const alloys = {
+  graphite: [0x747b87, 0x424954, 0xd5ddeb],
+  silver: [0xe1ebfc, 0x9caebe, 0xffffff],
+  bronze: [0xd88846, 0xaa5722, 0xffdc86],
+}
+// RGB to little-endian RGBA with the generator's blue-channel lift.
+function tint(rgb, k = 1, lift = 0) {
+  const channel = (shift, bias = 0) => Math.min(255, ((rgb >> shift) & 255) * k + bias) | 0
+  return (0xff000000 | (channel(0, lift) << 16) | (channel(8) << 8) | channel(16)) >>> 0
+}
+function customize(pixels, id, { paint, body, tip }, track) {
+  const [base, low, rear, nose] = profiles[id]
+  const special = body === 'special' && (id === 'ae86' || id === 'fd3s')
+  const livery = paint === 'livery' && (id === 'ae86' || id === 'fd3s')
+  const pigment = livery ? (id === 'ae86' ? 0xf1f2f0 : 0xffb522) : paints[paint] || base
+  const shades = new Map()
+  if (pigment !== base) {
+    const factors = [.65, .7, .75, .91, 1.035, 1.06, 1.09, 1.11]
+    for (let z = 6; z <= 28; z++) factors.push(.66 + z * .014)
+    for (const color of [base, low]) {
+      if (!color) continue
+      const weight = color === base ? 1 : .68
+      shades.set(tint(color), weight)
+      for (const k of factors) shades.set(tint(color, k, 1.5), weight * k)
+    }
+    if (id === 'fd3s') shades.set(tint(0x774b16), .47)
+    if (id === 'gc8') {
+      shades.set(tint(0x395ab0), 1.06)
+      shades.set(tint(0x4d67ba), 1.15)
+      shades.set(tint(0x293e83), .8)
+    }
+  }
+  // Pad both ends symmetrically, preserving wheel anchors and the model pivot.
+  const w = 152, data = new Uint32Array(w * 62 * 46)
+  const at = (x, y, z) => (46 * y + z) * w + x + 8
+  const wing = body === 'wing' || (special && id === 'fd3s')
+  const replace = wing && ['fd3s', 'r32', 'gc8', 'evo3', 'sw20'].includes(id)
+  for (let y = 0; y < 62; y++)
+    for (let z = 0; z < 46; z++)
+      for (let x = rear; x <= nose; x++) {
+        const pixel = pixels[(46 * y + z) * 136 + x]
+        if (!pixel) continue
+        if (replace && x <= (id === 'sw20' ? 19 : 14) && z >= (id === 'fd3s' ? 26 : 29)) continue
+        const k = shades.get(pixel)
+        let rgb = pigment
+        if (k && livery) {
+          const offset = Math.abs(y - 30.5)
+          if (id === 'ae86') {
+            if (x >= 88 && z >= 19 && offset < 21) rgb = 0x202838
+            if ((y >= 39 && y <= 44 && z >= 19) || (offset > 23 && z === 15)) rgb = 0xf03738
+          } else if ((offset > 2 && offset < 10 && z >= 18) ||
+            (offset > 22 && x + z * 2 > 91 && x + z * 2 < 106)) rgb = 0x252032
+        }
+        data[at(x, y, z)] = k ? tint(rgb, k, 1.5) : pixel
+      }
+  function box(x, y, z, length, width, height, rgb) {
+    const color = tint(rgb)
+    for (let j = y; j < y + width; j++)
+      for (let h = z; h < z + height; h++) {
+        const i = at(x, j, h)
+        data.fill(color, i, i + length)
+      }
+  }
+  const span = Math.round(track) + 4, dark = 0x131929, edge = 0x667487
+  if (body === 'lip' || special) {
+    box(nose - 8, 31 - span, 2, 15, span * 2, 4, dark)
+    box(nose + 5, 31 - span, 5, 2, span * 2, 1, edge)
+    for (const side of [31 - span, 31 + span - 5]) {
+      box(nose - 6, side, 6, 10, 5, 4, pigment)
+      box(43, side, 2, 48, 5, 5, dark)
+      box(43, side, 6, 48, 5, 2, pigment)
+    }
+  }
+  if (wing) {
+    const height = special ? 40 : id === 'ea11r' ? 32 : 38
+    for (const side of [31 - span + 8, 31 + span - 11]) {
+      for (let z = 19; z < height; z++)
+        box(rear + 7 - Math.floor((z - 19) / 3), side, z, 4, 3, 1, dark)
+    }
+    for (let y = 31 - span; y < 31 + span; y++) {
+      const sweep = special ? Math.floor(Math.abs(y - 30.5) / 4) : 0
+      const x = rear - 5 + sweep
+      box(x, y, height, 12, 1, 3, dark)
+      box(x, y, height + 3, 11, 1, 1, special ? pigment : edge)
+      if (Math.abs(y - 30.5) > span - 3)
+        box(x - 1, y, height - 3, 15, 1, 9, special ? dark : pigment)
+    }
+  } else if (special) {
+    for (let z = 20; z <= 30; z++)
+      box(rear + 3 - Math.floor((z - 20) * .8), 6, z, 8, 50, 1, z > 28 ? dark : pigment)
+  }
+  if (tip === 'dual') {
+    for (const y of [31 - span + 11, 31 + span - 12])
+      for (let j = -4; j <= 4; j++)
+        for (let h = -4; h <= 4; h++) {
+          const d = j * j + h * h
+          if (d <= 16) {
+            box(rear - 5, y + j, 6 + h, 6, 1, 1, h > 1 ? 0x647287 : dark)
+            box(rear - 6, y + j, 6 + h, 1, 1, 1, d < 8 ? 0x080d19 : h > 0 ? 0xe4f0ff : 0x8996ab)
+          }
+        }
+  }
+  return data
+}
+
+// Decode stacked layers once. Cull interior voxels in local model space.
+function shell(img, w, h, zCount, edit) {
   if (img.width !== w * zCount || img.height !== h) throw new Error('Invalid sprite stack')
   const ctx = canvas(img.width, h)
   ctx.drawImage(img, 0, 0)
-  const pixels = new Uint32Array(ctx.getImageData(0, 0, img.width, h).data.buffer)
+  let pixels = new Uint32Array(ctx.getImageData(0, 0, img.width, h).data.buffer)
+  if (edit) {
+    pixels = edit(pixels)
+    w = pixels.length / h / zCount
+  }
+  const stride = w * zCount
   const xyz = [],
     colors = []
   for (let z = 0; z < zCount; z++)
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        const i = y * img.width + z * w + x
+        const i = y * stride + z * w + x
         if (!pixels[i]) continue
         if (
           x &&
@@ -24,8 +152,8 @@ function shell(img, w, h, zCount) {
           pixels[i - 1] &&
           pixels[i + w] &&
           pixels[i - w] &&
-          pixels[i + img.width] &&
-          pixels[i - img.width]
+          pixels[i + stride] &&
+          pixels[i - stride]
         )
           continue
         xyz.push(x - (w - 1) * 0.5, y - (h - 1) * 0.5, z)
@@ -47,22 +175,25 @@ const axles = {
   'vehicle-gc8': [-42.5, 41.5, 24.5],
   'vehicle-ea11r': [-28.5, 30.5, 18],
 }
-// Only the GC8's wheel instances receive the warm alloy palette. The four
-// snow textures and all of the other cars remain unchanged.
+// Stock GC8 wheels are gold; map only the rim, spoke and hub pixels.
 const goldRims = new Map([
   [0xff886252, 0xff437188],
   [0xff57392d, 0xff4f86a6],
   [0xffaf9386, 0xff72b5cd],
 ])
 export class Car {
-  constructor(art, name, wheelName = name) {
-    this.body = shell(art[name], 136, 62, 46)
-    this.wheels = [0, 1, 2, 3].map((i) => shell(art[wheelName + i], 21, 9, 21))
-    if (name === 'vehicle-gc8') {
-      for (const { colors } of this.wheels)
-        for (let i = 0; i < colors.length; i++) colors[i] = goldRims.get(colors[i]) || colors[i]
-    }
+  constructor(art, name, wheelName = name, visual = {}) {
     this.axles = axles[name] || [-42.5, 41.5, 23.5]
+    const id = name.slice(8)
+    const modified = profiles[id] && [visual.paint, visual.body, visual.tip].some(v => v && v !== 'stock')
+    this.body = shell(art[name], 136, 62, 46, modified && ((px) => customize(px, id, visual, this.axles[2])))
+    this.wheels = [0, 1, 2, 3].map((i) => shell(art[wheelName + i], 21, 9, 21))
+    const alloy = alloys[visual.wheels]
+    if (alloy || name === 'vehicle-gc8') {
+      const rims = alloy ? new Map([...goldRims.keys()].map((key, i) => [key, tint(alloy[i])])) : goldRims
+      for (const { colors } of this.wheels)
+        for (let i = 0; i < colors.length; i++) colors[i] = rims.get(colors[i]) || colors[i]
+    }
     this.c = canvas(96, 96)
     this.frame = this.c.createImageData(96, 96)
     this.pixels = new Uint32Array(this.frame.data.buffer)

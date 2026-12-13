@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./src/arcade-home.css">
   <link rel="stylesheet" href="./src/arcade-garage.css">
   <link rel="stylesheet" href="./src/arcade-race.css">
+  <link rel="stylesheet" href="./src/arcade-tuning.css">
 </head>
 <body>
 <main id="game" data-mode="home">
@@ -101,8 +102,37 @@
         <p class="garage-instruction" id="garage-group-tip" hidden>选好自己的车，每场从其余车手中随机抽取 3 位。</p>
         <div class="garage-roster" id="garage-roster" role="group" aria-label="全部可选车辆"></div>
       </div>
+      <section id="tune-shop" data-garage-step="tuning" aria-label="我方车辆改装" hidden>
+        <div class="tune-summary">
+          <div class="tune-car">
+            <div class="tune-title">改装工坊 <b id="tune-car-name"></b></div>
+            <div class="garage-stage">
+              <div class="garage-platform"></div>
+              <canvas id="tune-preview" width="96" height="96" aria-label="改装预览"></canvas>
+            </div>
+          </div>
+          <div class="tune-telemetry">
+            <div class="tune-caption">性能对比 <span>相对原厂</span></div>
+            <dl id="tune-stats" aria-live="polite"></dl>
+          </div>
+        </div>
+        <div class="tune-controls">
+          <div class="tune-switch" role="group" aria-label="改装类别">
+            <button id="tune-appearance" type="button" aria-pressed="true" aria-controls="tune-parts">外观</button>
+            <button id="tune-performance" type="button" aria-pressed="false" aria-controls="tune-parts">性能</button>
+            <button id="tune-listen" type="button" aria-pressed="false">试听声浪</button>
+          </div>
+          <div id="tune-parts"></div>
+        </div>
+        <div class="tune-actions">
+          <span id="tune-status" role="status"></span>
+          <button id="tune-reset" type="button">恢复原厂</button>
+          <button id="tune-save" class="garage-start" type="button">保存并返回</button>
+        </div>
+      </section>
       <footer class="garage-footer">
         <div class="garage-hint"><span>左右键</span> 切换选项 <i></i> <span>Enter</span> 确认</div>
+        <button type="button" id="garage-tune">改装我的车</button>
         <button type="button" id="garage-next" class="garage-start">下一步 <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
         <button type="button" id="garage-start" class="garage-start" hidden>开始对战 <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       </footer>

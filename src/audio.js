@@ -1,9 +1,33 @@
 // Gesture-unlocked Web Audio. A short original 16-step sequence, engine and tyre noise.
+const stockVoice = { base: 40, pull: 1.85, ripple: 2, wobble: 2, cutoff: 380, bite: 0, overtone: 2, wave: 'sawtooth' }
+const engines = {
+  ae86: stockVoice,
+  fd3s: { ...stockVoice, base: 53, pull: 1.98, ripple: 1.15, wobble: 0.8, cutoff: 510, bite: 0.24, overtone: 2.5, wave: 'triangle' },
+  fc3s: { ...stockVoice, base: 50, pull: 1.9, ripple: 1.25, wobble: 1, cutoff: 470, bite: 0.18, overtone: 2.5, wave: 'triangle' },
+  gc8: { ...stockVoice, base: 34, pull: 1.58, wobble: 3.6, cutoff: 325, bite: 0.2, overtone: 1.5 },
+}
+const exhausts = {
+  stock: { base: 0, cutoff: 1, bite: 0 },
+  street: { base: -5, cutoff: 0.76, bite: 0.15 },
+  race: { base: -2, cutoff: 1.65, bite: 0.23 },
+}
+export function engineVoice(vehicleId, parts = {}) {
+  const engine = engines[vehicleId] || stockVoice
+  const exhaust = exhausts[parts.exhaust] || exhausts.stock
+  const sport = parts.engine === 'sport'
+  return {
+    ...engine, base: engine.base + exhaust.base, pull: engine.pull * (sport ? 1.1 : 1),
+    cutoff: engine.cutoff * exhaust.cutoff * (sport ? 1.07 : 1),
+    bite: Math.min(0.48, engine.bite + exhaust.bite),
+  }
+}
+
 export class Sound {
   constructor() {
     this.muted = false
     this.live = false
     this.step = 0
+    this.voice = stockVoice
   }
   start() {
     clearTimeout(this.ending)
@@ -25,10 +49,19 @@ export class Sound {
         this.engine.type = 'sawtooth'
         this.engine.frequency.value = 42
         const filter = c.createBiquadFilter()
+        this.engineFilter = filter
         filter.frequency.value = 380
         this.engine.connect(filter)
+        this.harmonic = c.createOscillator()
+        this.harmonic.type = 'triangle'
+        this.harmonic.frequency.value = 84
+        this.harmonicGain = c.createGain()
+        this.harmonicGain.gain.value = 0
+        this.harmonic.connect(this.harmonicGain)
+        this.harmonicGain.connect(filter)
         filter.connect(this.motor)
         this.engine.start()
+        this.harmonic.start()
         this.air = channel(0)
         this.skid = channel(0)
         const buffer = c.createBuffer(1, c.sampleRate, c.sampleRate)
@@ -46,6 +79,7 @@ export class Sound {
         tire.connect(this.skid)
         noise.start()
       }
+      this.applyVoice()
       this.ctx.resume().catch(() => {})
       this.next = this.ctx.currentTime
     } catch (e) {
@@ -58,8 +92,66 @@ export class Sound {
   }
   toggle(active) {
     this.muted = !this.muted
-    if (this.muted) this.stop()
+    if (this.muted) {
+      this.stopAudition()
+      this.stop()
+    }
     else if (active) this.start()
+  }
+  applyVoice() {
+    if (!this.ctx || !this.engineFilter || !this.harmonicGain) return
+    const now = this.ctx.currentTime
+    this.engine.type = this.voice.wave
+    this.engineFilter.frequency.setTargetAtTime(this.voice.cutoff, now, 0.05)
+    this.harmonicGain.gain.setTargetAtTime(this.voice.bite, now, 0.05)
+  }
+  configure(vehicleId, parts) {
+    this.stopAudition()
+    this.voice = engineVoice(vehicleId, parts)
+    this.applyVoice()
+  }
+  motorAt(speed, now) {
+    const voice = this.voice
+    const frequency = voice.base + speed * voice.pull + (speed % 15) * voice.ripple + Math.sin(now * 18) * voice.wobble
+    this.engine.frequency.setTargetAtTime(frequency, now, 0.07)
+    this.harmonic.frequency.setTargetAtTime(frequency * voice.overtone, now, 0.07)
+  }
+  audition(vehicleId, parts) {
+    this.stopAudition()
+    if (this.muted) return false
+    this.savedVoice = this.voice
+    this.voice = engineVoice(vehicleId, parts)
+    this.start()
+    if (!this.ctx || !this.live) {
+      this.stopAudition()
+      return false
+    }
+    const start = performance.now()
+    const play = (stamp) => {
+      const t = Math.max(0, (stamp - start) / 1000)
+      if (t >= 3.2 || this.muted) {
+        this.stopAudition()
+        return
+      }
+      const speed = t < 0.43 ? 0 : Math.min(49, (t - 0.43) * 25) * (t > 2.55 ? (3.2 - t) / 0.65 : 1)
+      const now = this.ctx.currentTime
+      this.motorAt(speed, now)
+      this.motor.gain.setTargetAtTime(0.042, now, 0.035)
+      this.skid.gain.setTargetAtTime(0, now, 0.025)
+      this.air.gain.setTargetAtTime(0, now, 0.025)
+      this.auditionFrame = requestAnimationFrame(play)
+    }
+    play(start)
+    return true
+  }
+  stopAudition() {
+    if (this.auditionFrame) cancelAnimationFrame(this.auditionFrame)
+    this.auditionFrame = 0
+    if (!this.savedVoice) return
+    this.voice = this.savedVoice
+    this.savedVoice = null
+    this.applyVoice()
+    this.stop()
   }
   tone(f, len = 0.1, volume = 0.055, type = 'square', delay = 0, end = 0) {
     if (!this.live || !this.ctx) return
@@ -93,11 +185,7 @@ export class Sound {
   update(r, playing) {
     if (!this.live || !this.ctx) return
     const now = this.ctx.currentTime
-    this.engine.frequency.setTargetAtTime(
-      40 + r.player.speed * 1.85 + (r.player.speed % 15) * 2 + Math.sin(now * 18) * 2,
-      now,
-      0.07,
-    )
+    this.motorAt(r.player.speed, now)
     const boost = r.boost > 0 || r.nitro > 0
     if (boost && !this.jet) this.tone(96, 0.42, 0.11, 'triangle', 0, 760)
     if (r.impact > 0.5 && !this.hit) this.tone(150, 0.22, 0.12, 'sawtooth', 0, 34)

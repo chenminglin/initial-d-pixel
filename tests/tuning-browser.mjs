@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { pathToFileURL } from 'node:url'
+
+const browser = await chromium.launch(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {})
+try {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+    reducedMotion: 'reduce', offline: true,
+  })
+  page.setDefaultTimeout(12000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => {
+    window.nodesForTest = []
+    const create = AudioContext.prototype.createBiquadFilter
+    AudioContext.prototype.createBiquadFilter = function () {
+      const node = create.call(this)
+      window.nodesForTest.push(node)
+      return node
+    }
+  })
+  const url = pathToFileURL('dist-minitool/index.html').href
+  const click = id => page.locator('#' + id).tap()
+  const screen = () => page.locator('[data-garage-step]:visible').getAttribute('data-garage-step')
+  const slot = key => page.locator('[data-tune-slot="' + key + '"]')
+  const snapshot = selector => page.locator(selector).evaluate(canvas => canvas.toDataURL())
+  const enterDrivers = async () => {
+    await click('start')
+    await click('garage-next')
+    await click('garage-next')
+  }
+  const leaveRace = async () => {
+    await click('pause')
+    await click('back')
+  }
+  await page.goto(url)
+  await enterDrivers()
+  await click('garage-start')
+  const stockTrack = await snapshot('#world')
+  await leaveRace()
+
+  await enterDrivers()
+  await click('garage-tune')
+  assert.equal(await screen(), 'tuning')
+  assert.equal(await page.locator('#tune-car-name').innerText(), 'AE86')
+  const stockPreview = await snapshot('#tune-preview')
+  await slot('paint').selectOption('crimson')
+  await slot('wheels').selectOption('bronze')
+  await slot('body').selectOption('special')
+  await slot('tip').selectOption('dual')
+  assert.notEqual(await snapshot('#tune-preview'), stockPreview, 'appearance changes the real preview sprite')
+  await page.screenshot({ path: 'checks/tuning-appearance-phone.png' })
+
+  await click('tune-performance')
+  await click('tune-listen')
+  await page.waitForFunction(() => nodesForTest[0]?.frequency.value > 375 && nodesForTest[0]?.frequency.value < 385)
+  await click('tune-listen')
+  await slot('exhaust').selectOption('race')
+  await click('tune-listen')
+  await page.waitForFunction(() => nodesForTest[0]?.frequency.value > 550)
+  await click('tune-listen')
+  await click('tune-save')
+  await page.locator('[data-garage-step="drivers"]').waitFor()
+  assert.equal(await screen(), 'drivers')
+  await click('garage-start')
+  assert.equal(await page.locator('#game').getAttribute('data-tuning'), 'stock')
+  assert.notEqual(await snapshot('#world'), stockTrack, 'committed appearance changes the real race render')
+  await leaveRace()
+
+  await enterDrivers()
+  await click('garage-tune')
+  assert.equal(await slot('paint').inputValue(), 'crimson')
+  await click('tune-performance')
+  await slot('gears').selectOption('short')
+  await slot('tires').selectOption('drift')
+  assert.match(await page.locator('#tune-stats [data-tune-stat="acceleration"]').innerText(), /\+[1-9]/)
+  await page.screenshot({ path: 'checks/tuning-performance-phone.png' })
+  await click('tune-save')
+  await page.locator('[data-garage-step="drivers"]').waitFor()
+  await page.reload()
+  await enterDrivers()
+  await click('garage-tune')
+  assert.equal(await slot('paint').inputValue(), 'crimson', 'browser save survived reload')
+  await click('tune-performance')
+  assert.equal(await slot('gears').inputValue(), 'short')
+  await click('tune-reset')
+  assert.equal(await slot('gears').inputValue(), 'stock')
+  await click('garage-back')
+  assert.equal(await screen(), 'drivers')
+  await click('garage-tune')
+  await click('tune-performance')
+  assert.equal(await slot('gears').inputValue(), 'short', 'reset was not saved')
+  await click('garage-back')
+  await page.evaluate(() => {
+    let frame = 0, time = performance.now()
+    const callbacks = new Map()
+    window.requestAnimationFrame = fn => (callbacks.set(++frame, fn), frame)
+    window.cancelAnimationFrame = id => callbacks.delete(id)
+    window.runToFinish = () => {
+      for (let i = 0; i < 1400 && document.querySelector('#game').dataset.mode !== 'finish'; i++) {
+        const pending = [...callbacks.values()]
+        callbacks.clear()
+        time += 125
+        pending.forEach(fn => fn(time))
+      }
+    }
+  })
+  await click('garage-start')
+  assert.equal(await page.locator('#game').getAttribute('data-tuning'), 'modified')
+  await page.evaluate(() => window.runToFinish())
+  assert.match(await page.locator('#report').innerText(), /秋名山改装纪录/)
+  assert.doesNotMatch(await page.locator('#report').innerText(), /秋名山纪录/)
+  await click('back')
+  await enterDrivers()
+  await page.locator('.garage-car[data-vehicle="fd3s"]').tap()
+  await click('garage-tune')
+  assert.equal(await page.locator('#tune-car-name').innerText(), 'FD3S')
+  assert.equal(await slot('paint').inputValue(), 'stock', 'vehicle saves are independent')
+  assert.deepEqual(errors, [])
+  console.log('Workshop: real visual changes in preview and race, audio audition, tuning classification, cancel, persistence')
+} finally {
+  await browser.close()
+}

@@ -43,12 +43,15 @@ function courseIcon(course) {
 }
 
 export class Garage {
-  constructor({ vehicles, initialId, initialRivalId, courses = [], initialCourseId, preview, onSelect, onStart, onBack }) {
+  constructor({ vehicles, initialId, initialRivalId, courses = [], initialCourseId, preview, onSelect, onStart, onBack,
+    workshop, getTune }) {
     this.vehicles = vehicles
     this.preview = preview
     this.onSelect = onSelect
     this.onStart = onStart
     this.onBack = onBack
+    this.workshop = workshop
+    this.getTune = getTune
     this.root = byId('garage')
     this.roster = byId('garage-roster')
     this.panels = [...this.root.querySelectorAll('[data-garage-step]')]
@@ -88,6 +91,7 @@ export class Garage {
       })
     }
     this.confirm = byId('garage-start')
+    this.tuneButton = byId('garage-tune')
     this.back = byId('garage-back')
     this.portrait = byId('garage-portrait')
     this.context = byId('garage-preview').getContext('2d')
@@ -139,9 +143,10 @@ export class Garage {
       this.onStart(this.match.player, this.match.rival, this.mode, this.courseId)
     })
     this.next.addEventListener('click', () => {
-      if (this.root.hidden || this.step === 'drivers') return
+      if (this.root.hidden || (this.step !== 'mode' && this.step !== 'course')) return
       this.showStep(this.step === 'mode' && this.courses.length ? 'course' : 'drivers')
     })
+    this.tuneButton?.addEventListener('click', () => this.openTune())
     this.back.addEventListener('click', () => this.previous())
     this.root.addEventListener('keydown', (event) => this.keydown(event))
     this.setMatch(initialId, initialRivalId, 'duel', initialCourseId)
@@ -185,7 +190,8 @@ export class Garage {
   }
   previous() {
     if (this.root.hidden) return
-    if (this.step === 'mode') this.onBack()
+    if (this.step === 'tuning') this.returnFromTune()
+    else if (this.step === 'mode') this.onBack()
     else this.showStep(this.step === 'drivers' && this.courses.length ? 'course' : 'mode')
   }
   showStep(step) {
@@ -197,15 +203,15 @@ export class Garage {
       if (!panel.hidden) panel.scrollTop = 0
     }
     for (const indicator of this.indicators) {
-      if (indicator.dataset.garageIndicator === step) indicator.setAttribute('aria-current', 'step')
+      if (indicator.dataset.garageIndicator === (step === 'tuning' ? 'drivers' : step)) indicator.setAttribute('aria-current', 'step')
       else indicator.removeAttribute('aria-current')
     }
     const drivers = step === 'drivers'
-    this.next.hidden = drivers
+    this.next.hidden = drivers || step === 'tuning'
     this.confirm.hidden = !drivers
     this.back.setAttribute('aria-label', step === 'mode' ? '返回' : '返回上一步')
     this.root.scrollTop = 0
-    const target = step === 'mode' ? this.modes[this.mode]
+    const target = step === 'tuning' ? this.back : step === 'mode' ? this.modes[this.mode]
       : step === 'course' ? this.courseButtons.find(button => button.dataset.course === this.courseId)
       : this.buttons[this.selection]
     const focus = target || this.back
@@ -216,11 +222,25 @@ export class Garage {
     this.draw()
     if (!this.reducedMotion.matches) this.frame = requestAnimationFrame(this.animate)
   }
+  openTune() {
+    if (this.root.hidden || this.step !== 'drivers' || !this.workshop || !this.match) return
+    const car = this.vehicles.find(vehicle => vehicle.id === this.match.player)
+    if (!car) return
+    this.showStep('tuning')
+    this.workshop.open(car, this.getTune(car.id))
+  }
+  returnFromTune() {
+    if (this.step !== 'tuning') return
+    this.workshop?.close()
+    this.showStep('drivers')
+    this.tuneButton?.focus()
+  }
   stopPreview() {
     if (this.frame) cancelAnimationFrame(this.frame)
     this.frame = 0
   }
   close() {
+    if (this.step === 'tuning') this.workshop?.close()
     this.root.hidden = true
     this.stopPreview()
   }
@@ -290,7 +310,7 @@ export class Garage {
   draw() {
     const vehicle = this.vehicles[this.selection]
     if (!vehicle) return
-    const sprite = this.preview(vehicle.id, this.facing)
+    const sprite = this.preview(vehicle.id, this.facing, vehicle.id === this.match.player)
     this.context.clearRect(0, 0, 96, 96)
     if (sprite) this.context.drawImage(sprite, 0, 0, 96, 96)
   }
@@ -301,6 +321,9 @@ export class Garage {
       event.preventDefault()
       event.stopPropagation()
       if (!event.repeat) this.previous()
+    } else if (this.step === 'tuning' && key !== 'Tab') {
+      // Let native part selectors keep their keyboard behavior.
+      event.stopPropagation()
     } else if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End') {
       event.preventDefault()
       event.stopPropagation()
