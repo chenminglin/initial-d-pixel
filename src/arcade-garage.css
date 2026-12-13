@@ -214,3 +214,24 @@
 }
 #garage .garage-difficulty-options button:focus-visible { outline: 2px solid #eaf1fa; outline-offset: 2px; }
 #garage-difficulty-info { margin: 7px 0 0; color: #c6d8e8; font-size: 14px; }
+
+#garage #garage-unlock-info { margin-bottom: 0; color: #b4d9e9; }
+#garage .garage-car[data-locked='true'] {
+  border-color: #435167;
+  background: #101d2c;
+  color: #bac9d8;
+  opacity: 1;
+  cursor: default;
+}
+#garage .garage-car[data-locked='true'] .garage-car-portrait {
+  filter: grayscale(.82) brightness(.83);
+}
+#garage .garage-car-condition {
+  display: block;
+  margin-top: 4px;
+  color: #f7cd85;
+  font-size: 11px;
+  line-height: 1.28;
+  white-space: normal;
+}
+#garage .garage-car-condition[hidden] { display: none; }

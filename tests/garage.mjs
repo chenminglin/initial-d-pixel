@@ -6,7 +6,32 @@ const launchOptions = process.env.CHROMIUM_BIN ? { executablePath: process.env.C
 const browser = await chromium.launch(launchOptions)
 const url = pathToFileURL('dist-minitool/index.html').href
 const ids = ['ae86', 'fc3s', 'fd3s', 'r32', 's13', 'eg6', 'sileighty', 'evo3', 'sw20', 'ap1', 'gc8', 'ea11r']
+// Full-roster visual regression runs with an established campaign save.
+const unlockedGarage = async page => page.addInitScript(() => {
+  window.xhs = {
+    launchOptions: { miniToolEnv: { buildVersion: '9460000' } },
+    miniTool: {
+      getStorage: async ({ key }) => ({
+        data: key === 'akina.tunes.v1' ? JSON.stringify({ version: 1, progress: { finishes: 10 } }) : '',
+      }),
+      setStorage: async () => ({ errMsg: 'setStorage:ok' }),
+    },
+  }
+})
 try {
+  const fresh = await browser.newPage({ reducedMotion: 'reduce', offline: true })
+  await fresh.goto(url)
+  await fresh.locator('#start').click()
+  await fresh.locator('#garage-next').click()
+  await fresh.locator('#garage-next').click()
+  assert.deepEqual(await fresh.locator('.garage-car:enabled').evaluateAll(list => list.map(el => el.dataset.vehicle)), ['ae86', 'fc3s'])
+  assert.equal(await fresh.locator('.garage-car[data-locked="true"]').count(), 10)
+  assert.match(await fresh.locator('.garage-car[data-vehicle="s13"]').innerText(), /首次完赛/)
+  await fresh.locator('#garage-slot-rival').click()
+  assert.ok(await fresh.locator('.garage-car[data-vehicle="ea11r"]').isEnabled())
+  assert.ok(await fresh.locator('.garage-car[data-vehicle="ae86"]').isDisabled())
+  await fresh.close()
+
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, offline: true, reducedMotion: 'reduce' })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -15,6 +40,7 @@ try {
   })
   const mode = () => page.locator('#game').getAttribute('data-mode')
   const selected = () => page.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle')
+  await unlockedGarage(page)
   await page.goto(url)
   await page.locator('#start:enabled').waitFor()
   await page.keyboard.press('Space')
@@ -99,6 +125,7 @@ try {
     const mobile = await browser.newPage({ viewport, isMobile: true, hasTouch: true, offline: true })
     const failures = []
     mobile.on('pageerror', (error) => failures.push(error.message))
+    await unlockedGarage(mobile)
     await mobile.goto(url)
     await mobile.locator('#start:enabled').tap()
     assert.doesNotMatch(await mobile.locator('.garage-header').innerText(), /选择对战阵容/)

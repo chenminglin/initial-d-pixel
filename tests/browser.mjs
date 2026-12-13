@@ -281,7 +281,7 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     assert.equal(await mode(), 'garage')
     await nextGarage()
     await nextGarage()
-    await page.locator('.garage-car[data-vehicle="r32"]').click()
+    await page.locator('.garage-car[data-vehicle="s13"]').click()
     await click('garage-slot-rival')
     await page.locator('.garage-car[data-vehicle="evo3"]').click()
     await click('garage-back')

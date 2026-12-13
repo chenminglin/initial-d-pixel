@@ -1,4 +1,5 @@
 import { rivalVehicleFor } from './vehicles.js'
+import { canPickVehicle, unlockCondition, vehicleUnlocked } from './vehicle-unlocks.js'
 
 const byId = (id) => document.getElementById(id)
 const pad = (n) => (n < 10 ? '0' : '') + n
@@ -44,7 +45,7 @@ function courseIcon(course) {
 
 export class Garage {
   constructor({ vehicles, initialId, initialRivalId, courses = [], initialCourseId, preview, onSelect, onStart, onBack,
-    workshop, getTune, equipmentShop }) {
+    workshop, getTune, equipmentShop, getProgress = () => undefined }) {
     this.vehicles = vehicles
     this.preview = preview
     this.onSelect = onSelect
@@ -52,6 +53,7 @@ export class Garage {
     this.onBack = onBack
     this.workshop = workshop
     this.getTune = getTune
+    this.getProgress = getProgress
     this.equipmentShop = equipmentShop
     this.shopButton = byId('garage-shop')
     this.shopButton?.addEventListener('click', () => this.openShop())
@@ -141,7 +143,10 @@ export class Garage {
       portrait.decoding = 'async'
       portrait.src = portraitPath(vehicle.id)
       top.append(number, portrait)
-      button.append(top, label, sub)
+      const requirement = document.createElement('span')
+      requirement.className = 'garage-car-condition'
+      requirement.hidden = true
+      button.append(top, label, sub, requirement)
       button.addEventListener('click', () => this.select(vehicle.id, true))
       this.roster.appendChild(button)
       return button
@@ -189,7 +194,9 @@ export class Garage {
     byId('garage-random').hidden = !group
     byId('garage-duel-tip').hidden = group
     byId('garage-group-tip').hidden = !group
-    const player = this.vehicles.find(v => v.id === playerId) || this.vehicles[0]
+    const progress = this.getProgress()
+    const player = this.vehicles.find(v => v.id === playerId && vehicleUnlocked(v.id, progress))
+      || this.vehicles.find(v => vehicleUnlocked(v.id, progress)) || this.vehicles[0]
     const others = this.vehicles.filter(v => v !== player)
     const rival = others.find(v => v.id === rivalId) ||
       others.find(v => v.id === rivalVehicleFor(player.id).id) || others[0]
@@ -272,7 +279,8 @@ export class Garage {
     this.stopPreview()
   }
   select(id, focus = false, notify = true) {
-    if (!this.match || !this.vehicles.some(v => v.id === id)) return false
+    if (!this.match || !this.vehicles.some(v => v.id === id) ||
+      !canPickVehicle(id, this.active, this.match, this.getProgress())) return false
     const previous = this.match[this.active]
     if (id !== previous) {
       const other = this.active === 'player' ? 'rival' : 'player'
@@ -313,8 +321,22 @@ export class Garage {
       stat.style.setProperty('--garage-rating', (value * 20) + '%')
       stat.querySelector('b').textContent = value.toFixed(1)
     }
+    const progress = this.getProgress()
+    const count = this.vehicles.filter(({ id }) => vehicleUnlocked(id, progress)).length
+    byId('garage-unlock-info').textContent = this.active === 'player'
+      ? '已解锁 ' + count + ' / ' + this.vehicles.length + ' 辆 · 达成条件自动解锁'
+      : '对手可用全部车辆（不能和我方是同一辆）'
     this.buttons.forEach((button, n) => {
       const carId = this.vehicles[n].id
+      const locked = this.active === 'player' && !vehicleUnlocked(carId, progress)
+      const requirement = button.querySelector('.garage-car-condition')
+      button.disabled = !canPickVehicle(carId, this.active, this.match, progress)
+      button.dataset.locked = String(locked)
+      requirement.hidden = !locked
+      requirement.textContent = locked ? unlockCondition(carId) : ''
+      if (locked) button.title = '未解锁：' + requirement.textContent
+      else if (button.disabled) button.title = '不能和我方选同一辆车'
+      else button.removeAttribute('title')
       if (carId === this.match.player) button.dataset.slot = 'player'
       else if (carId === this.match.rival) button.dataset.slot = 'rival'
       else delete button.dataset.slot
@@ -356,7 +378,7 @@ export class Garage {
       event.stopPropagation()
       const cards = this.step === 'mode'
         ? (event.target.closest('#garage-difficulty') ? this.difficultyButtons : Object.values(this.modes))
-        : this.step === 'course' ? this.courseButtons : this.buttons
+        : this.step === 'course' ? this.courseButtons : this.buttons.filter(button => !button.disabled)
       if (!cards.length) return
       const current = cards.findIndex(card => card.getAttribute('aria-pressed') === 'true')
       const next = key === 'Home' ? 0 : key === 'End' ? cards.length - 1 :

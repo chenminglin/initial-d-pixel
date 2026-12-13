@@ -11,6 +11,7 @@ import { Platform } from './platform.js'
 import { Garage } from './garage.js'
 import { TuningGarage } from './tuning-garage.js'
 import { EquipmentShop } from './equipment-shop.js'
+import { newVehicleUnlocks, vehicleUnlocked } from './vehicle-unlocks.js'
 import { tuneVehicle } from './tuning.js'
 import { TuneStore } from './tune-storage.js'
 import { DriverHUD } from './driver-hud.js'
@@ -141,7 +142,8 @@ function leaveGarage() {
 function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMode, courseId = selectedCourse.id, difficulty = selectedDifficulty) {
   if (!ready) return
   const chosen = vehicleById(vehicleId)
-  if (chosen) selectedVehicle = chosen
+  if (chosen && vehicleUnlocked(chosen.id, tunes.progress)) selectedVehicle = chosen
+  if (!vehicleUnlocked(selectedVehicle.id, tunes.progress)) selectedVehicle = DEFAULT_VEHICLE
   selectedCourse = courseById(courseId) || selectedCourse
   selectedRaceMode = raceMode === 'group' ? 'group' : 'duel'
   const group = selectedRaceMode === 'group'
@@ -206,6 +208,7 @@ function finish() {
   const { win, delta, rank, place } = race.report()
   const group = selectedRaceMode === 'group'
   const { id: courseId, name: courseName, bends } = race.course
+  const before = tunes.progress
   const { reward, newUnlocks } = tunes.settle({
     finish: race.finish, place, mode: selectedRaceMode, difficulty: race.difficulty,
     course: courseId, perfect: race.perfect, hits: race.hits,
@@ -260,6 +263,13 @@ function finish() {
     const unlock = document.createElement('p')
     unlock.className = 'shop-unlocks'
     unlock.textContent = '商店上新：' + newUnlocks.map(item => item.name).join('、')
+    report.insertBefore(unlock, rewards.nextSibling)
+  }
+  const newCars = newVehicleUnlocks(before, tunes.progress)
+  if (newCars.length) {
+    const unlock = document.createElement('p')
+    unlock.className = 'shop-unlocks car-unlocks'
+    unlock.textContent = '已解锁车辆：' + newCars.map(car => car.shortName).join('、')
     report.insertBefore(unlock, rewards.nextSibling)
   }
   driverHud.results(win, group ? place : 0)
@@ -541,6 +551,7 @@ async function boot() {
       workshop,
       equipmentShop: new EquipmentShop({ getProgress: () => tunes.progress, onBuy: id => tunes.buy(id) }),
       getTune: id => tunes.get(id),
+      getProgress: () => tunes.progress,
       onSelect: () => {},
       onStart: start,
       onBack: leaveGarage,
