@@ -410,8 +410,9 @@ export class World {
       c.drawImage(body, round(x - size * 0.49), round(y - size * 0.55), round(size), round(size))
       for (const side of [-1, 1]) {
         const [tx, ty] = screen(place(p, -2.14, 0.54 * side), 0.58 + lift)
-        lamp(tx, ty, zoom * 0.82, 1, 0.91)
-        rect(c, '#ff957b', tx - 1, ty, 3, 1)
+        const braking = i && bot.braking
+        lamp(tx, ty, zoom * (braking ? 1.42 : 0.82), 1, braking ? 1.0 : 0.72)
+        rect(c, braking ? '#ff6a61' : '#ff957b', tx - 1, ty, 3, braking ? 2 : 1)
       }
       if (!i && shock > 0) {
         const side = Math.sign(car.lane)

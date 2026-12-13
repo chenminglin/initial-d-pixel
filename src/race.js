@@ -1,5 +1,5 @@
 import { clamp, mix, sin, cos, PI, min, max, abs, floor } from './draw.js'
-import { GRID, FINISH, bends, sweep, separation, features } from './course.js'
+import { GRID, FINISH, bends, sweep, separation, features, splits } from './course.js'
 export { FINISH, bends }
 export const DT = 1 / 120
 function ease(t) {
@@ -52,12 +52,11 @@ function curve(s) {
 function weight(s, b) {
   return b ? min(clamp((s - b.start + 35) / 42), clamp((b.end + 13 - s) / 20)) : 0
 }
-// A bounded speed bonus for the following car keeps overtaking possible.
-// No position warps. Beyond the last gate the final sprint is unassisted.
+// Player-only accessibility assist. The rival's pace is independent of the player.
 function draft(gap, s) {
   return clamp((gap - 4) / 10) * clamp((FINISH - s - 125) / 90)
 }
-// A distant chaser can use a brief burst; both drivers have the same cooldown.
+// Keep the existing player assist; a rival can only boost from a real track pickup.
 function chase(car, gap) {
   car.cooldown = max(0, car.cooldown - DT)
   if (gap > 22 && !car.cooldown && car.s < FINISH - 245) {
@@ -65,7 +64,7 @@ function chase(car, gap) {
     car.cooldown = 5
   }
 }
-function pickups(car) {
+function pickups(car, smoothBoost = false) {
   car.pad = max(0, car.pad - DT)
   car.flight = max(0, car.flight - DT)
   while (car.cursor < features.length && car.s >= features[car.cursor].s) {
@@ -74,45 +73,68 @@ function pickups(car) {
     if (f.kind === 'jump') car.flight = 0.94
     if (f.kind === 'turbo') {
       car.pad = 1.05
-      car.speed = max(58, car.speed)
+      if (!smoothBoost) car.speed = max(58, car.speed)
     }
     return f.kind
   }
 }
-function rivalTick(bot, leader = 0) {
-  const s = bot.s,
-    b = curve(s),
-    w = weight(s, b)
-  chase(bot, leader - s)
-  bot.speed +=
-    clamp(
-      (45.75 +
-        (bot.pad ? 14 : 0) +
-        6.3 * draft(leader - s, s) +
-        0.75 * sin(s * 0.017) -
-        w * (4.6 + abs(b ? b.angle : 0) * 2.85) -
-        bot.speed) *
-        2,
-      -18,
-      23,
-    ) * DT
+const rivalCruise = 47.4
+const smooth = (x) => {
+  const t = clamp(x)
+  return t * t * (3 - 2 * t)
+}
+// Plan the next corner from the driver's own track position, independent of the race gap.
+// A small repeatable timing variation lets the driver miss the ideal line at some bends.
+function rivalPlan(s) {
+  const b = bends.find((turn) => s >= turn.start - 78 && s < turn.end + 26)
+  if (!b) return { limit: rivalCruise, line: 1.28, slip: 0 }
+  const sharp = abs(b.angle)
+  const late = sin((b.index + 1) * 2.17)
+  const look = 35 + sharp * 7 + late * 4
+  const apex = 0.50 + late * 0.06
+  const u = (s - b.start) / b.length
+  const braking = smooth((s - b.start + look) / (look + b.length * 0.26))
+  const exit = smooth((1.08 - u) / (1.08 - apex))
+  const cornerLimit = rivalCruise - (3.3 + sharp * 2.65 + late * 0.55) * braking * exit
+  const turnPhase = smooth((u + 0.15) / (apex + 0.15)) * smooth((1.20 - u) / (1.20 - apex))
+  const approach = smooth((s - b.start + 69) / 54) * smooth((0.26 - u) / 0.32)
+  const unwind = smooth((u - apex) / (1.1 - apex)) * smooth((1.26 - u) / 0.44)
+  return {
+    limit: cornerLimit,
+    line: 1.28 + b.dir * (1.33 * turnPhase - 1.08 * approach - 0.94 * unwind),
+    slip: b.dir * turnPhase * (sharp > 1.5 ? 0.35 + late * 0.035 : 0.12),
+  }
+}
+function rivalTick(bot) {
+  const s = bot.s
+  const plan = rivalPlan(s)
+  const target = plan.limit + (bot.pad > 0 ? 13 : 0)
+  const correction = target - bot.speed
+  // A small deadband avoids flickering brake lamps while settling onto target speed.
+  bot.braking = correction < -0.55
+  bot.speed += clamp(correction * (correction < 0 ? 2.6 : 1.85), -17.0, bot.pad ? 27 : 19.5) * DT
   bot.s += bot.speed * DT
-  pickups(bot)
-  const line = 2.17 + 0.32 * sin(s * 0.043) + (b ? b.dir * w * 0.7 : 0)
-  if (abs(leader - s) > 15) bot.side = 0
-  const divided = separation(bot.s) > 0
-  bot.lane = mix(bot.lane, divided ? Math.sign(bot.lane) * 3 : bot.side ? bot.side * 3.35 : line, 6 * DT)
-  bot.slip = b ? b.dir * w * 0.34 : 0
+  const fork = splits.find(({ start, end }) => s > start - 68 && s < end + 15)
+  const divided = separation(s) > 0
+  const routeSide = divided ? Math.sign(bot.lane) || (fork ? fork.fast : 1) : fork ? fork.fast : 0
+  const targetLane = routeSide
+    ? routeSide * 2.72
+    : bot.side ? clamp(plan.line + bot.side * 1.48, -4, 4) : plan.line
+  // Steering can change lanes for traffic; the longitudinal driver never reads that traffic.
+  const steer = clamp((targetLane - bot.lane) * 3.1, -6.5, 6.5)
+  bot.lane += steer * DT * (bot.flight > 0 ? 0.30 : 1)
+  bot.slip = mix(bot.slip, plan.slip, DT * 5)
+  pickups(bot, true)
 }
 function opponent() {
-  return { s: GRID, speed: 0, lane: 2.85, slip: 0, side: 0, flight: 0, pad: 0, cursor: 0, cooldown: 0 }
+  return { s: GRID, speed: 0, lane: 2.85, slip: 0, side: 0, flight: 0, pad: 0, cursor: 0, cooldown: 0, braking: false }
 }
 function crossing(car, time) {
   return time - (car.s - FINISH) / car.speed
 }
 // Predict a trailing opponent's finish using the same deterministic simulation.
 function rivalTime(bot, time) {
-  const car = { ...bot }
+  const car = { ...bot, side: 0 }
   let t = time
   while (car.s < FINISH) {
     rivalTick(car)
@@ -303,8 +325,9 @@ export class Race {
       b = curve(s)
     this.drive(p, b, weight(s, b))
     const bot = this.bot
+    if (abs(bot.s - s) > 15) bot.side = 0
     if (abs(bot.s - s) < 14 && !bot.side) bot.side = p.lane > 1 ? -1 : 1
-    rivalTick(bot, s)
+    rivalTick(bot)
     // The opponent yields the inside line when a pass starts.
     if (
       abs(bot.s - p.s) < 5.6 &&
