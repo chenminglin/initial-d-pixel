@@ -91,6 +91,10 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     await shot('garage')
     await click('garage-start')
     assert.equal(await page.locator('#game').getAttribute('data-vehicle'), 'ae86')
+    await page.locator('#driver-hud').waitFor({ state: 'visible' })
+    assert.equal(await page.locator('#driver-player').getAttribute('data-state'), 'neutral')
+    assert.match(await page.locator('#driver-player [data-driver-name]').innerText(), /藤原拓海/)
+    assert.match(await page.locator('#driver-rival [data-driver-name]').innerText(), /高桥启介/)
     await shot('grid')
     await page.evaluate(() => {
       for (let i = 0; i < 40; i++) window.step()
@@ -117,6 +121,10 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
           for (let i = 0; i < to && el('game').dataset.mode !== 'finish'; i++) {
             window.step()
             if (el('gap').textContent.includes('对手漂移')) window.sawRivalDrift = true
+            window.playerExpressions = window.playerExpressions || new Set()
+            window.playerExpressions.add(el('driver-player').dataset.state)
+            window.rivalExpressions = window.rivalExpressions || new Set()
+            window.rivalExpressions.add(el('driver-rival').dataset.state)
             if (!control) continue
             const pressed = !el('call').hidden && el('call').classList.contains('now')
             const dir = pressed ? (el('call').dataset.dir === 'left' ? 'ArrowLeft' : 'ArrowRight') : ''
@@ -156,6 +164,12 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     const win = await page.locator('#report').innerText()
     assert.match(win, /18 \/ 18/)
     assert.ok(await page.evaluate(() => window.sawRivalDrift), 'rival drift indicator appears in a real race')
+    assert.ok(await page.evaluate(() => window.playerExpressions.has('drift') && window.playerExpressions.has('cheer')))
+    assert.ok(await page.evaluate(() => window.rivalExpressions.has('drift')))
+    assert.equal(await page.locator('#result-driver-player').getAttribute('data-state'), 'cheer')
+    assert.equal(await page.locator('#result-driver-rival').getAttribute('data-state'), 'shock')
+    await page.locator('#result-driver-player img[src$="-cheer.png"]').waitFor({ state: 'visible' })
+    await page.locator('#result-driver-rival img[src$="-shock.png"]').waitFor({ state: 'visible' })
     assert.match(win, /^S/)
     if (engine === webkit) assert.ok(await page.evaluate(() => window.stored > 85))
     await shot('win')
@@ -163,6 +177,11 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     await drive(1190, false)
     assert.equal(await mode(), 'finish')
     assert.match(await page.locator('#report').innerText(), /^C/)
+    assert.ok(await page.evaluate(() => window.playerExpressions.has('shock')), 'a real race impact shows shock')
+    assert.equal(await page.locator('#result-driver-player').getAttribute('data-state'), 'shock')
+    assert.equal(await page.locator('#result-driver-rival').getAttribute('data-state'), 'cheer')
+    await page.locator('#result-driver-player img[src$="-shock.png"]').waitFor({ state: 'visible' })
+    await page.locator('#result-driver-rival img[src$="-cheer.png"]').waitFor({ state: 'visible' })
     await click('change-car')
     assert.equal(await mode(), 'garage')
     await page.locator('.garage-car[data-vehicle="r32"]').click()

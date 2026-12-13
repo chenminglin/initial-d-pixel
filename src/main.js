@@ -8,14 +8,16 @@ import { World } from './world.js'
 import { Sound } from './audio.js'
 import { Platform } from './platform.js'
 import { Garage } from './garage.js'
-import { DEFAULT_VEHICLE, VEHICLES, vehicleById } from './vehicles.js'
+import { DriverHUD } from './driver-hud.js'
+import { DEFAULT_VEHICLE, VEHICLES, rivalVehicleFor, vehicleById } from './vehicles.js'
 
 const $ = (id) => document.getElementById(id)
 const game = $('game'),
   screen = $('world'),
   ctx = screen.getContext('2d', { alpha: false })
 const sound = new Sound(),
-  platform = new Platform(game)
+  platform = new Platform(game),
+  driverHud = new DriverHUD()
 let scene,
   art,
   world,
@@ -78,6 +80,7 @@ function setMode(next) {
   mode = next
   if (before === 'garage' && mode !== 'garage' && garage) garage.close()
   game.dataset.mode = mode
+  driverHud.setMode(mode)
   show('home', mode === 'home' || mode === 'help')
   show('race', !!race && (active() || mode === 'paused'))
   show('help', mode === 'home')
@@ -109,6 +112,7 @@ function start(vehicleId) {
   if (chosen) selectedVehicle = chosen
   stop()
   world.setVehicle(selectedVehicle.id)
+  driverHud.setDrivers(selectedVehicle, rivalVehicleFor(selectedVehicle.id))
   world.reset()
   game.dataset.vehicle = selectedVehicle.id
   race = new Race(selectedVehicle.physics)
@@ -164,12 +168,14 @@ function finish() {
     p.appendChild(b)
     report.appendChild(p)
   }
+  driverHud.results(win)
   setMode('finish')
 }
 function hud() {
   const r = race,
     s = r.player.s,
     diff = r.bot.s - s
+  driverHud.update(r, mode)
   text('speed', Math.round(r.player.speed * 3.6))
   text('stage', zone(s).name + ' · ' + Math.min(18, r.index + 1) + '/18')
   text(

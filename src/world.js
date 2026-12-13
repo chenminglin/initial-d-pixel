@@ -1,5 +1,5 @@
 import { Car } from './cars.js'
-import { DEFAULT_VEHICLE, VEHICLES } from './vehicles.js'
+import { DEFAULT_VEHICLE, VEHICLES, rivalVehicleFor } from './vehicles.js'
 import { road, FINISH, bends } from './race.js'
 import { zone, sweep, separation, laneAt, jumpHeight } from './course.js'
 import { scenery, terrain, pads, routeMap } from './scenery.js'
@@ -107,7 +107,7 @@ export class World {
     return this.garageModels.get(key)
   }
   setVehicle(id) {
-    this.models = [this.modelFor(id), this.modelFor(id === 'fd3s' ? 'fc3s' : 'fd3s')]
+    this.models = [this.modelFor(id), this.modelFor(rivalVehicleFor(id).id)]
   }
   previewVehicle(id, angle) {
     return this.modelFor(id).render(angle, 0, 0, 0)

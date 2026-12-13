@@ -69,6 +69,16 @@
       <div id="stage"></div><div class="progress"><div id="fill"></div><i id="rival"></i></div>
       <div id="gap"></div><div id="timer"></div>
     </div>
+    <div id="driver-hud" aria-label="比赛车手" hidden>
+      <div id="driver-player" class="driver-card driver-card--player" data-state="neutral">
+        <div class="driver-frame"><img alt="" decoding="async" hidden></div>
+        <div class="driver-caption"><span data-driver-role>你</span><b data-driver-name></b></div>
+      </div>
+      <div id="driver-rival" class="driver-card driver-card--rival" data-state="neutral">
+        <div class="driver-frame"><img alt="" decoding="async" hidden></div>
+        <div class="driver-caption"><span data-driver-role>对手</span><b data-driver-name></b></div>
+      </div>
+    </div>
     <div id="call"><b id="turn"></b><span id="guide"></span><div id="bar"><i></i></div></div>
     <div id="signal" role="status"></div><div id="combo"></div>
     <div id="control">
@@ -91,6 +101,16 @@
         <p><b>02</b> 漂得稳、没碰墙，松手就有小喷并充氮。弯道评分看漂过的距离，不看按键时间。</p>
         <p><b>03</b> 金色加速，蓝色集氮，粉色跳台。分岔前选好车道。</p>
         <p><b>04</b> 电脑用 A / D 或方向键转向，空格漂移，X 喷氮，V 切视角。</p>
+      </div>
+      <div id="driver-results" aria-label="车手赛后表现" hidden>
+        <div id="result-driver-player" class="driver-card driver-card--player" data-state="neutral">
+          <div class="driver-frame"><img alt="" decoding="async" hidden></div>
+          <div class="driver-caption"><span data-driver-role>你</span><b data-driver-name></b></div>
+        </div>
+        <div id="result-driver-rival" class="driver-card driver-card--rival" data-state="neutral">
+          <div class="driver-frame"><img alt="" decoding="async" hidden></div>
+          <div class="driver-caption"><span data-driver-role>对手</span><b data-driver-name></b></div>
+        </div>
       </div>
       <div id="report" hidden></div>
       <button class="primary" id="continue"></button>

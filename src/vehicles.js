@@ -53,3 +53,6 @@ export const VEHICLES = Object.freeze(models.map(
 ))
 export const DEFAULT_VEHICLE = VEHICLES[0]
 export const vehicleById = (id) => VEHICLES.find((vehicle) => vehicle.id === id)
+
+// Keep the rival distinct when the player chooses the yellow FD3S.
+export const rivalVehicleFor = (playerId) => vehicleById(playerId === 'fd3s' ? 'fc3s' : 'fd3s')
