@@ -78,7 +78,7 @@ function pickups(car, smoothBoost = false) {
     return f.kind
   }
 }
-const rivalCruise = 47.4
+const rivalCruise = 49.5
 const smooth = (x) => {
   const t = clamp(x)
   return t * t * (3 - 2 * t)
@@ -95,7 +95,7 @@ function rivalPlan(s) {
   const u = (s - b.start) / b.length
   const braking = smooth((s - b.start + look) / (look + b.length * 0.26))
   const exit = smooth((1.08 - u) / (1.08 - apex))
-  const cornerLimit = rivalCruise - (3.3 + sharp * 2.65 + late * 0.55) * braking * exit
+  const cornerLimit = rivalCruise - (2.9 + sharp * 2.42 + late * 0.55) * braking * exit
   const turnPhase = smooth((u + 0.15) / (apex + 0.15)) * smooth((1.20 - u) / (1.20 - apex))
   const approach = smooth((s - b.start + 69) / 54) * smooth((0.26 - u) / 0.32)
   const unwind = smooth((u - apex) / (1.1 - apex)) * smooth((1.26 - u) / 0.44)
@@ -119,7 +119,7 @@ function rivalTick(bot) {
   const correction = target - bot.speed
   // A small deadband avoids flickering brake lamps while settling onto target speed.
   bot.braking = correction < -0.55
-  bot.speed += clamp(correction * (correction < 0 ? 2.6 : 1.85), -17.0, bot.pad ? 27 : 19.5) * DT
+  bot.speed += clamp(correction * (correction < 0 ? 2.6 : 2.2), -17.0, bot.pad ? 27 : 21.5) * DT
   bot.s += bot.speed * DT
   const fork = splits.find(({ start, end }) => s > start - 68 && s < end + 15)
   const divided = separation(s) > 0

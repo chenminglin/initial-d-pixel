@@ -31,7 +31,7 @@ test('the six real roster profiles can all finish and win a clean run', () => {
   const times = new Set()
   for (const car of VEHICLES) {
     const race = new Race(car.physics)
-    const drive = driftDriver()
+    const drive = driftDriver(0, 1, true)
     for (let i = 0; i < 145 / DT && !race.finish; i++) {
       drive(race)
       race.tick()

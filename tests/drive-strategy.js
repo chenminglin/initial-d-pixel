@@ -1,6 +1,6 @@
 // A repeatable controller for full-length race regressions. Scoring is based on
 // covered metres, so these fractions express a driving style, not input windows.
-export function driftDriver(start = 0, end = 1) {
+export function driftDriver(start = 0, end = 1, useNitro = false) {
   let selected = -1
   return (race) => {
     const turn = race.turn
@@ -14,5 +14,6 @@ export function driftDriver(start = 0, end = 1) {
       race.steer = turn.dir
       race.press()
     }
+    if (useNitro && !race.down && race.eta > 0.8 && race.charge >= 1) race.spray()
   }
 }

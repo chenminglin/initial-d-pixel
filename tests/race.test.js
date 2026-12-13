@@ -14,9 +14,9 @@ import {
 import assert from 'node:assert/strict'
 import { Race, FINISH, DT, road, bends, format } from '../src/race.js'
 
-function run(start, hold = false, end = 1) {
+function run(start, hold = false, end = 1, useNitro = false) {
   const r = new Race()
-  const drive = driftDriver(start, end)
+  const drive = driftDriver(start, end, useNitro)
   let passed = false
   if (hold) r.press()
   while (!r.finish) {
@@ -59,8 +59,8 @@ test('turns are graded for free-slide coverage, not entry and release timestamps
     assert.equal(r.index, 1)
   }
 })
-test('18 perfect drifts overtake the rival; final state and time are stable', () => {
-  const { r, passed } = run(0)
+test('18 perfect drifts and timely nitro overtake the rival; finish stays stable', () => {
+  const { r, passed } = run(0, false, 1, true)
   assert.equal(r.perfect, 18)
   assert.equal(r.longest, 18)
   assert.ok(passed && r.report().win)

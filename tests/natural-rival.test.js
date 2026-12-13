@@ -26,10 +26,10 @@ test('rival speed and boost do not depend on a distant player ahead or behind', 
 
 test('rival brakes before the corner and accelerates on exit', () => {
   const b = bends[0]
-  const entry = putAt(b.start - 13, 47.4, -75)
+  const entry = putAt(b.start - 13, 49.5, -75)
   entry.tick()
   assert.ok(entry.bot.braking)
-  assert.ok(entry.bot.speed < 47.4)
+  assert.ok(entry.bot.speed < 49.5)
   const exit = putAt(b.end + 2, 35, -75)
   exit.tick()
   assert.equal(exit.bot.braking, false)
@@ -66,4 +66,13 @@ test('rival shows a sustained slide through hairpins, settles on exit, and grips
   assert.equal(large.at(-1).drifting, false)
   assert.ok(Math.abs(large.at(-1).slip) < 0.06)
   assert.ok(sample(bends[0]).every((car) => !car.drifting))
+})
+
+test('revised rival can sustain a faster clean baseline without following another car', () => {
+  const race = new Race()
+  while (!race.rivalFinish) {
+    race.tick()
+    assert.ok(race.time < 117)
+  }
+  assert.ok(race.rivalFinish > 102 && race.rivalFinish < 106)
 })

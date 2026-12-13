@@ -102,7 +102,7 @@ test('simulated clean drifts can win on balanced variants without changing rival
     const race = new Race(setup)
     race.tick()
     assert.deepEqual(race.bot, baseline.bot)
-    const drive = driftDriver()
+    const drive = driftDriver(0, 1, true)
     for (let frame = 1; frame < 145 / DT && !race.finish; frame++) {
       drive(race)
       race.tick()
