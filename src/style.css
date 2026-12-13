@@ -1182,17 +1182,26 @@ nav {
 /* The driving cutouts are part of the race presentation, not profile cards.
    Keep them on the side gutters and let all normal touch/keyboard controls pass. */
 #driver-hud {
+  --driver-top: calc(159px + var(--t));
   position: absolute;
   z-index: 2;
   left: calc(17px + var(--l));
   right: calc(17px + var(--r));
-  top: calc(159px + var(--t));
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  top: 0;
+  bottom: 0;
   pointer-events: none;
 }
+#driver-player {
+  position: absolute;
+  left: 0;
+  top: var(--driver-top);
+}
 #driver-rivals {
+  /* The canvas minimap is centered at 21.3% of the race view and extends at
+     most 34 of its 432+ logical pixels downward. Reserve the entire map band. */
+  position: absolute;
+  right: 0;
+  top: calc(30% + 6px + var(--t));
   display: flex;
   justify-content: flex-end;
 }
@@ -1306,9 +1315,9 @@ nav {
 }
 @media (max-width: 520px) {
   #driver-hud {
+    --driver-top: calc(158px + var(--t));
     left: calc(10px + var(--l));
     right: calc(10px + var(--r));
-    top: calc(158px + var(--t));
   }
   #driver-hud > .driver-card,
   #driver-rival {
@@ -1337,7 +1346,7 @@ nav {
 }
 @media (max-height: 540px) {
   #driver-hud {
-    top: calc(106px + var(--t));
+    --driver-top: calc(106px + var(--t));
   }
   #driver-hud > .driver-card,
   #driver-rival {

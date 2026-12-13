@@ -3,7 +3,7 @@ const expressions = ['neutral', 'drift', 'cheer', 'shock']
 const recent = (event, time, seconds) =>
   !!event && Number.isFinite(event.time) && time >= event.time && time - event.time <= seconds
 const modelId = (vehicle) => vehicle && /^[a-z0-9]+$/i.test(vehicle.id) ? vehicle.id : ''
-const portraitPath = (id, state) => './art/drivers/racing/' + id + '-' + state + '.png'
+const portraitPath = (id, state) => './art/drivers/racing/' + id + '-' + state + '.png?v=2'
 const fallbackPath = (id) => './art/drivers/' + id + '.png'
 
 function card(el) {
@@ -74,8 +74,10 @@ export class DriverHUD {
     this.assign(this.resultPlayer, playerVehicle, '你')
     this.assign(this.resultRival, rivalVehicle, '对手')
     this.setStandings([])
-    const driver = modelId(playerVehicle)
-    if (driver) for (const state of expressions) this.load(portraitPath(driver, state))
+    for (const vehicle of [playerVehicle, rivalVehicle]) {
+      const driver = modelId(vehicle)
+      if (driver) for (const state of expressions) this.load(portraitPath(driver, state))
+    }
   }
 
   assign(entry, vehicle, role) {
@@ -163,6 +165,7 @@ export class DriverHUD {
     if (typeof mode === 'string') this.setMode(mode)
     if (this.mode === 'count') {
       this.state(this.player, 'neutral')
+      this.state(this.rival, 'neutral')
       return
     }
     if (!race || this.mode !== 'playing') return
@@ -172,13 +175,19 @@ export class DriverHUD {
       (goodGrade && recent(race.last, time, 1.1))
     this.state(this.player, race.impact > 0.14 ? 'shock' : happy ? 'cheer' :
       race.drifting ? 'drift' : 'neutral')
+    // Only the expanded 1v1 rival reacts. The standings list is deliberately static.
+    if (!this.rival.el.hidden) {
+      const bot = race.bot
+      this.state(this.rival, bot && bot.drifting ? 'drift' :
+        bot && bot.pad > 0 ? 'cheer' : 'neutral')
+    }
   }
 
   results(win) {
     this.resultPlayer.role.textContent = win ? '你 · 获胜' : '你 · 落败'
     this.resultRival.role.textContent = win ? '对手 · 落败' : '对手 · 获胜'
     this.state(this.resultPlayer, win ? 'cheer' : 'shock')
-    this.state(this.resultRival, 'neutral')
+    this.state(this.resultRival, this.rival.el.hidden ? 'neutral' : win ? 'shock' : 'cheer')
   }
 
   state(entry, state, force = false) {

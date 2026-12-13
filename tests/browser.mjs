@@ -96,11 +96,26 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     const playerBox = await page.locator('#driver-player').boundingBox()
     const rivalBox = await page.locator('#driver-rival').boundingBox()
     assert.ok(playerBox.x < 130 && rivalBox.x > 235, 'single-race portraits sit on opposite sides')
-    await page.locator('#driver-player img[src$="racing/ae86-neutral.png"]').waitFor({ state: 'visible' })
-    await page.locator('#driver-rival img[src$="racing/fd3s-neutral.png"]').waitFor({ state: 'visible' })
+    await page.locator('#driver-player img[src$="racing/ae86-neutral.png?v=2"]').waitFor({ state: 'visible' })
+    await page.locator('#driver-rival img[src$="racing/fd3s-neutral.png?v=2"]').waitFor({ state: 'visible' })
     assert.match(await page.locator('#driver-player [data-driver-name]').innerText(), /藤原拓海/)
     assert.match(await page.locator('#driver-rival [data-driver-name]').innerText(), /高桥启介/)
     await shot('grid')
+    for (const [width, height] of [[390, 844], [740, 360], [1280, 900]]) {
+      await page.setViewportSize({ width, height })
+      const { mapBottom, opponentTop } = await page.evaluate(() => {
+        const canvas = document.querySelector('#world')
+        const box = canvas.getBoundingClientRect()
+        const opponent = document.querySelector('#driver-rivals').getBoundingClientRect()
+        // scenery.routeMap centers at 21.3%. Its route plus stroke can extend 35 logical px.
+        return {
+          mapBottom: box.top + box.height * (0.213 + 35 / canvas.height),
+          opponentTop: opponent.top,
+        }
+      })
+      assert.ok(opponentTop - mapBottom >= 5, `minimap is clear at ${width}×${height}`)
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.evaluate(() => {
       for (let i = 0; i < 40; i++) window.step()
     })
@@ -170,11 +185,15 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     assert.match(win, /18 \/ 18/)
     assert.ok(await page.evaluate(() => window.sawRivalDrift), 'rival drift indicator appears in a real race')
     assert.ok(await page.evaluate(() => window.playerExpressions.has('drift') && window.playerExpressions.has('cheer')))
-    assert.ok(await page.evaluate(() => window.rivalExpressions.size === 1 && window.rivalExpressions.has('neutral')))
+    assert.ok(
+      await page.evaluate(() => ['neutral', 'drift', 'cheer'].every((state) => window.rivalExpressions.has(state))),
+      'the 1v1 rival reacts to real drifts and turbo pads as well as returning to neutral',
+    )
+    assert.ok(!await page.evaluate(() => window.rivalExpressions.has('shock')), 'do not invent rival impacts')
     assert.equal(await page.locator('#result-driver-player').getAttribute('data-state'), 'cheer')
-    assert.equal(await page.locator('#result-driver-rival').getAttribute('data-state'), 'neutral')
-    await page.locator('#result-driver-player img[src$="-cheer.png"]').waitFor({ state: 'visible' })
-    await page.locator('#result-driver-rival img[src$="racing/fd3s-neutral.png"]').waitFor({ state: 'visible' })
+    assert.equal(await page.locator('#result-driver-rival').getAttribute('data-state'), 'shock')
+    await page.locator('#result-driver-player img[src$="-cheer.png?v=2"]').waitFor({ state: 'visible' })
+    await page.locator('#result-driver-rival img[src$="racing/fd3s-shock.png?v=2"]').waitFor({ state: 'visible' })
     assert.match(win, /^S/)
     if (engine === webkit) assert.ok(await page.evaluate(() => window.stored > 85))
     await shot('win')
@@ -184,9 +203,9 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     assert.match(await page.locator('#report').innerText(), /^C/)
     assert.ok(await page.evaluate(() => window.playerExpressions.has('shock')), 'a real race impact shows shock')
     assert.equal(await page.locator('#result-driver-player').getAttribute('data-state'), 'shock')
-    assert.equal(await page.locator('#result-driver-rival').getAttribute('data-state'), 'neutral')
-    await page.locator('#result-driver-player img[src$="-shock.png"]').waitFor({ state: 'visible' })
-    await page.locator('#result-driver-rival img[src$="racing/fd3s-neutral.png"]').waitFor({ state: 'visible' })
+    assert.equal(await page.locator('#result-driver-rival').getAttribute('data-state'), 'cheer')
+    await page.locator('#result-driver-player img[src$="-shock.png?v=2"]').waitFor({ state: 'visible' })
+    await page.locator('#result-driver-rival img[src$="racing/fd3s-cheer.png?v=2"]').waitFor({ state: 'visible' })
     await click('change-car')
     assert.equal(await mode(), 'garage')
     await page.locator('.garage-car[data-vehicle="r32"]').click()
