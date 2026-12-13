@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {})
 try {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -15,6 +15,7 @@ try {
   page.setDefaultTimeout(18000)
   await page.goto(pathToFileURL('dist-minitool/index.html').href)
   await page.tap('#start')
+  await page.tap('#garage-start')
   await page.waitForSelector('#game[data-mode=playing]')
   await page.evaluate(() => {
     let last = 0

@@ -8,8 +8,12 @@ await cp('public', dir, { recursive: true })
 // These tiny textures require pixel readback. Keep them origin-clean under file://.
 const stacks = {}
 for (const file of await readdir(dir + '/art')) {
-  if (!/^(snow|sun)[0-3]?\.png$/.test(file)) continue
   const path = dir + '/art/' + file
+  if (/^(?:snow|sun[0-3]?)\.png$/.test(file)) {
+    await rm(path) // retired racing sprites; keep the separate home grid backgrounds
+    continue
+  }
+  if (!/^(?:snow[0-3]|vehicle-[a-z0-9-]+)\.png$/.test(file)) continue
   stacks[file.slice(0, -4)] = 'data:image/png;base64,' + (await readFile(path)).toString('base64')
   await rm(path)
 }

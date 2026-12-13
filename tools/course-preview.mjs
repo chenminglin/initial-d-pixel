@@ -6,6 +6,7 @@ try {
   await page.goto('http://127.0.0.1:52731/')
   await page.waitForSelector('#start:enabled')
   await page.click('#start')
+  await page.click('#garage-start')
   await page.screenshot({ path: 'checks/grid-down.png' })
   await page.click('#view')
   await page.screenshot({ path: 'checks/grid-up.png' })
@@ -15,12 +16,8 @@ try {
     const { images } = await import('/src/draw.js')
     const { Race } = await import('/src/race.js')
     const art = await images([
-      'sun',
-      'snow',
-      'sun0',
-      'sun1',
-      'sun2',
-      'sun3',
+      'vehicle-ae86',
+      'vehicle-fd3s',
       'snow0',
       'snow1',
       'snow2',

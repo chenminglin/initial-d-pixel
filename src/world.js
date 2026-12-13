@@ -1,4 +1,5 @@
 import { Car } from './cars.js'
+import { DEFAULT_VEHICLE, VEHICLES } from './vehicles.js'
 import { road, FINISH, bends } from './race.js'
 import { zone, sweep, separation, laneAt, jumpHeight } from './course.js'
 import { scenery, terrain, pads, routeMap } from './scenery.js'
@@ -50,7 +51,9 @@ function pool(r, g, b) {
 }
 export class World {
   constructor(art) {
-    this.models = [new Car(art, 'snow'), new Car(art, 'sun')]
+    this.carArt = art
+    this.garageModels = new Map()
+    this.setVehicle(DEFAULT_VEHICLE.id)
     this.trees = trees()
     this.scenery = scenery()
     this.glows = [pool(255, 146, 34), pool(255, 14, 40), pool(156, 212, 255)]
@@ -95,6 +98,19 @@ export class World {
       }
       this.rows.push({ s, center, marks, props, kind, inside: kind === 'tunnel' })
     }
+  }
+  modelFor(id) {
+    const key = VEHICLES.some((car) => car.id === id) ? id : DEFAULT_VEHICLE.id
+    if (!this.garageModels.has(key)) {
+      this.garageModels.set(key, new Car(this.carArt, 'vehicle-' + key, 'snow'))
+    }
+    return this.garageModels.get(key)
+  }
+  setVehicle(id) {
+    this.models = [this.modelFor(id), this.modelFor(id === 'fd3s' ? 'fc3s' : 'fd3s')]
+  }
+  previewVehicle(id, angle) {
+    return this.modelFor(id).render(angle, 0, 0, 0)
   }
   reset() {
     this.skids = []

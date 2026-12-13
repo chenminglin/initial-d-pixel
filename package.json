@@ -5,15 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 52731 --strictPort",
-    "art": "python3 tools/garage.py && python3 tools/logo.py",
+    "art": "python3 tools/garage.py && python3 tools/logo.py && python3 tools/initial-d-cars.py",
     "build": "node tools/build.mjs",
     "test": "node --test tests/*.test.js",
     "test:input": "npm run build && node tests/interaction.mjs",
-    "test:ui": "npm run build && node tests/browser.mjs"
+    "test:ui": "npm run build && node tests/browser.mjs",
+    "test:garage": "npm run build && node tests/garage.mjs"
   },
   "devDependencies": {
-    "vite": "7.3.6",
     "esbuild": "0.27.7",
-    "playwright": "1.59.1"
+    "playwright": "1.59.1",
+    "vite": "7.3.6"
   }
 }

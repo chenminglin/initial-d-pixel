@@ -5,11 +5,14 @@ import { pathToFileURL } from 'node:url'
 import { homedir } from 'node:os'
 
 const localWebkit = homedir() + '/Library/Caches/ms-playwright/webkit-2336/pw_run.sh'
-for (const engine of process.env.WEBKIT_ONLY ? [webkit] : [chromium, webkit]) {
+const chromiumOnly = process.env.CHROMIUM_ONLY
+for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromium] : [chromium, webkit]) {
   const name = engine.name()
   const browser = await engine.launch(
     engine === webkit && !existsSync(webkit.executablePath()) && existsSync(localWebkit)
       ? { executablePath: localWebkit }
+      : engine === chromium && process.env.CHROMIUM_BIN
+      ? { executablePath: process.env.CHROMIUM_BIN }
       : {},
   )
   try {
@@ -82,6 +85,11 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : [chromium, webkit]) {
     await click('continue')
     await click('audio')
     await click('start')
+    assert.equal(await mode(), 'garage')
+    assert.equal(await page.locator('.garage-car').count(), 6)
+    await shot('garage')
+    await click('garage-start')
+    assert.equal(await page.locator('#game').getAttribute('data-vehicle'), 'ae86')
     await shot('grid')
     await page.evaluate(() => {
       for (let i = 0; i < 40; i++) window.step()
@@ -145,6 +153,15 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : [chromium, webkit]) {
     await drive(1190, false)
     assert.equal(await mode(), 'finish')
     assert.match(await page.locator('#report').innerText(), /^C/)
+    await click('change-car')
+    assert.equal(await mode(), 'garage')
+    await page.locator('.garage-car[data-vehicle="r32"]').click()
+    await click('garage-back')
+    assert.equal(await mode(), 'finish')
+    await click('change-car')
+    assert.equal(await page.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle'), 'ae86')
+    await click('garage-back')
+    assert.equal(await mode(), 'finish')
     await click('back')
     assert.equal(await mode(), 'home')
     await page.setViewportSize({ width: 320, height: 568 })
