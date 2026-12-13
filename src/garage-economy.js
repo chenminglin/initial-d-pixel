@@ -42,6 +42,25 @@ const legacyParts = [
 ]
 export const LEGACY_FREE_EQUIPMENT_IDS = Object.freeze(legacyParts.map(part => part.id))
 
+const expandedParts = [
+  item('paint', 'sunset', '落日橙车漆', 90, '偏红的亮橙车身，夜路上更醒目。'),
+  item('paint', 'steel', '雾钢灰车漆', 110, '偏蓝的冷灰车漆，保留原车双色分区。'),
+  item('wheels', 'white', '拉力白轮毂', 100, '深轮胎配白色轮圈，像山路拉力赛车。'),
+  item('wheels', 'champagne', '香槟金轮毂', 150, '浅金轮圈，颜色比古铜更亮。'),
+  item('body', 'skirt', '黑色宽边侧裙', 210, '车身侧面多一条低矮黑边，不改变性能。'),
+  item('tip', 'carbon', '碳黑方形尾嘴', 145, '用宽扁的黑色方尾嘴替代圆尾嘴，不改声浪。'),
+  item('engine', 'response', '山路响应引擎', 360, '加速 +3.5%、极速 −1.1%，油门声更清脆。',
+    '累计获胜 2 场', p => p.wins >= 2),
+  item('gears', 'close', '密齿比变速箱', 255, '加速 +2.1%、极速 +0.6%，高挡换挡更密集。'),
+  item('tires', 'progressive', '渐进漂移胎', 200, '抓地 +1%、漂移 +2.5%、加速 −1.6%，适合连续弯。'),
+  item('chassis', 'lightweight', '轻量底盘', 340, '加速 +0.5%、漂移 +1.9%、抓地 −1%。',
+    '完赛 3 场且至少 1 场零撞墙', p => p.finishes >= 3 && p.clean >= 1),
+  item('exhaust', 'quiet', '消音街道排气', 115, '高音和粗糙声更少，不改变性能。'),
+  item('exhaust', 'resonant', '共鸣排气', 260, '中低频更饱满，尾音更粗，不改变性能。',
+    '完成 1 场四车赛', p => p.group >= 1),
+]
+export const NEW_EQUIPMENT_IDS = Object.freeze(expandedParts.map(part => part.id))
+
 export const EQUIPMENT = Object.freeze([
   item('paint', 'jade', '翡翠绿车漆', 100, '深绿色车身，保留原有细节。',
     '完成首场比赛', p => p.finishes >= 1),
@@ -60,6 +79,7 @@ export const EQUIPMENT = Object.freeze([
   item('exhaust', 'deep', '低频排气', 500, '声浪更低沉，不改变性能。',
     '困难难度完赛', p => p.hard >= 1),
   ...legacyParts,
+  ...expandedParts,
 ])
 
 const maxCredits = 9999999

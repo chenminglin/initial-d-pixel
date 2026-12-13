@@ -144,3 +144,26 @@ test('the mountain shop equipment makes a distinct setup without exceeding race 
     assert.equal(tuneVehicle(car, { exhaust: 'deep' }).performanceModified, false)
   }
 })
+
+
+test('new parts use real visual and racing options, and all legal combinations fit Race bounds', () => {
+  for (const car of VEHICLES) {
+    const slots = tuningSlots(car.id)
+    const ids = slot => slots.find(({ id }) => id === slot).options.map(option => option.id)
+    for (const engine of ids('engine')) for (const gears of ids('gears'))
+      for (const tires of ids('tires')) for (const chassis of ids('chassis')) {
+        const setup = tuneVehicle(car, { engine, gears, tires, chassis })
+        assert.deepEqual(new Race(setup.physics).physics, setup.physics, [car.id, engine, gears, tires, chassis].join('/'))
+      }
+    const setup = tuneVehicle(car, { paint: 'sunset', wheels: 'white', body: 'skirt', tip: 'carbon', exhaust: 'resonant' })
+    assert.equal(setup.performanceModified, false)
+    assert.equal(setup.physics, car.physics)
+    assert.deepEqual(setup.visual, { paint: 'sunset', wheels: 'white', body: 'skirt', tip: 'carbon' })
+    assert.equal(setup.sound.exhaust, 'resonant')
+    const performance = tuneVehicle(car, { engine: 'response', gears: 'close', tires: 'progressive', chassis: 'lightweight' })
+    assert.equal(performance.performanceModified, true)
+    assert.ok(performance.physics.acceleration > car.physics.acceleration)
+    assert.ok(performance.physics.drift > car.physics.drift)
+    assert.deepEqual(performance.sound, { engine: 'response', gears: 'close', exhaust: 'stock' })
+  }
+})

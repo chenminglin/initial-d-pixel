@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EngineAudioDrive } from '../src/engine-audio-drive.js'
+import { engineVoice } from '../src/audio.js'
 
 test('rising road speed produces audible RPM drops and brief ignition cuts across frame rates', () => {
   for (const fps of [30, 60, 120]) {
@@ -84,4 +85,19 @@ test('pause, restart, large time gaps and malformed samples never destabilize th
     assert.ok(state.load >= 0 && state.load <= 1)
     assert.ok(state.shift >= 0 && state.shift <= 1)
   }
+})
+
+
+test('new parts change the configured engine tone and high-gear shift thresholds', () => {
+  const stock = engineVoice('ae86')
+  const quiet = engineVoice('ae86', { exhaust: 'quiet' })
+  const resonant = engineVoice('ae86', { exhaust: 'resonant' })
+  const response = engineVoice('ae86', { engine: 'response' })
+  assert.ok(quiet.bite < stock.bite && quiet.cutoff < stock.cutoff)
+  assert.ok(resonant.base < stock.base && resonant.bite > stock.bite && resonant.overtone !== stock.overtone)
+  assert.ok(response.cutoff > stock.cutoff && response.bite > stock.bite)
+  const base = new EngineAudioDrive('ae86'), close = new EngineAudioDrive('ae86', 'close')
+  assert.equal(close.limits[0], base.limits[0])
+  assert.ok(close.limits[4] < base.limits[4])
+  assert.ok(close.limits.every((v, i) => !i || v > close.limits[i - 1]))
 })

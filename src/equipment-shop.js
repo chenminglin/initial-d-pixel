@@ -1,4 +1,4 @@
-import { EQUIPMENT, equipmentStatus } from './garage-economy.js'
+import { EQUIPMENT, NEW_EQUIPMENT_IDS, equipmentStatus } from './garage-economy.js'
 
 const byId = id => document.getElementById(id)
 const guidance = '购买后，在车手页点「改装我的车」安装。'
@@ -60,6 +60,12 @@ export class EquipmentShop {
         const fit = document.createElement('strong')
         fit.textContent = '仅 ' + item.compatible.map(id => id.toUpperCase()).join('、')
         requirement.appendChild(fit)
+      }
+      if (NEW_EQUIPMENT_IDS.includes(item.id)) {
+        const badge = document.createElement('strong')
+        badge.className = 'shop-new'
+        badge.textContent = '新上架'
+        requirement.appendChild(badge)
       }
       requirement.append(item.requirement ? '解锁条件：' + item.requirement : '仅需积分')
       const buy = document.createElement('button')

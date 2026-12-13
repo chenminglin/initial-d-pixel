@@ -49,21 +49,27 @@ export function normalizeTune(vehicleId, raw) {
 // compound: installation order doesn't matter and all combinations stay
 // inside Race's [0.8, 1.25] bounds. Cosmetics and exhaust never enter here.
 const effects = {
-  engine: { sport: { speed: 2.2, acceleration: 3, grip: -2.5 } },
+  engine: {
+    sport: { speed: 2.2, acceleration: 3, grip: -2.5 },
+    response: { speed: -1.1, acceleration: 3.5 },
+  },
   gears: {
     short: { speed: -0.5, acceleration: 7.5 },
     long: { speed: 1.3, acceleration: -8 },
     mountain: { speed: -0.8, acceleration: 4.5 },
+    close: { speed: 0.6, acceleration: 2.1 },
   },
   tires: {
     grip: { grip: 3, drift: -4 },
     drift: { grip: -2, drift: 6 },
     touring: { grip: 1.8, drift: 1.4, acceleration: -1.5 },
+    progressive: { grip: 1, drift: 2.5, acceleration: -1.6 },
   },
   chassis: {
     grip: { grip: 1.8, drift: -3 },
     drift: { grip: -1.5, drift: 4 },
     balanced: { grip: 1.3, drift: 2, speed: -1 },
+    lightweight: { acceleration: 0.5, drift: 1.9, grip: -1 },
   },
 }
 

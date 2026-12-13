@@ -17,12 +17,14 @@ const profiles = {
   gc8: [0x3154a8, 0x20356b, 2, 134],
   ea11r: [0xc74442, 0x8e262b, 18, 119],
 }
-const paints = { midnight: 0x304879, ivory: 0xffecd0, crimson: 0xd52b48, jade: 0x19936f }
+const paints = { midnight: 0x304879, ivory: 0xffecd0, crimson: 0xd52b48, jade: 0x19936f, sunset: 0xf26a2a, steel: 0x708296 }
 const alloys = {
   graphite: [0x747b87, 0x424954, 0xd5ddeb],
   silver: [0xe1ebfc, 0x9caebe, 0xffffff],
   bronze: [0xd88846, 0xaa5722, 0xffdc86],
   ice: [0xa4d9ef, 0x5182a3, 0xeeffff],
+  white: [0xf8f6ec, 0xa2a6b1, 0xfffffd],
+  champagne: [0xd6b679, 0x8c6944, 0xffe8b4],
 }
 // RGB to little-endian RGBA with the generator's blue-channel lift.
 function tint(rgb, k = 1, lift = 0) {
@@ -84,6 +86,14 @@ function customize(pixels, id, { paint, body, tip }, track) {
       }
   }
   const span = Math.round(track) + 4, dark = 0x131929, edge = 0x667487
+  if (body === 'skirt') {
+    const yEdge = Math.round(track) + 5
+    const start = rear + 44, length = Math.min(38, nose - start - 35)
+    for (const y of [31 - yEdge, 31 + yEdge - 4]) {
+      box(start - 3, y, 3, length + 6, 4, 4, dark)
+      box(start, y, 7, length, 4, 1, edge)
+    }
+  }
   if (body === 'lip' || special) {
     box(nose - 8, 31 - span, 2, 15, span * 2, 4, dark)
     box(nose + 5, 31 - span, 5, 2, span * 2, 1, edge)
@@ -120,6 +130,12 @@ function customize(pixels, id, { paint, body, tip }, track) {
       for (let h = 0; h < 5; h++)
         box(rear + 10 + sweep - h, y, deck - 1 + h, 7, 1, 1, h === 4 ? edge : pigment)
     }
+  }
+  if (tip === 'carbon') {
+    const y = 31 + span - 15
+    box(rear - 5, y, 4, 7, 12, 5, 0x273040)
+    box(rear - 6, y, 4, 1, 12, 5, 0x525d6b)
+    box(rear - 6, y + 1, 5, 1, 10, 3, 0x080d19)
   }
   if (tip === 'titanium') {
     const y = 31 + span - 10

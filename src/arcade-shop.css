@@ -198,3 +198,5 @@
   #garage .shop-head { padding-right: 10px; }
   #garage #shop-message { grid-row: 4; padding-top: 4px; font-size: 12px; }
 }
+
+#garage [data-equipment] small .shop-new { color: #ffde85; }

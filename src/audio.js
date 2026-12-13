@@ -15,15 +15,20 @@ const exhausts = {
   street: { base: -5, cutoff: 0.76, bite: 0.15 },
   race: { base: -2, cutoff: 1.65, bite: 0.23 },
   deep: { base: -7, cutoff: 0.60, bite: 0.20 },
+  quiet: { base: 0, cutoff: 0.64, bite: -0.10 },
+  resonant: { base: -4, cutoff: 1.14, bite: 0.24, overtone: 1.5 },
 }
 export function engineVoice(vehicleId, parts = {}) {
   const engine = engines[vehicleId] || stockVoice
   const exhaust = exhausts[parts.exhaust] || exhausts.stock
   const sport = parts.engine === 'sport'
+  const response = parts.engine === 'response'
   return {
-    ...engine, base: engine.base + exhaust.base, pull: engine.pull * (sport ? 1.1 : 1),
-    cutoff: engine.cutoff * exhaust.cutoff * (sport ? 1.07 : 1),
-    bite: Math.min(0.48, engine.bite + exhaust.bite),
+    ...engine, base: engine.base + exhaust.base + (response ? 3 : 0),
+    pull: engine.pull * (sport ? 1.1 : response ? 1.04 : 1),
+    cutoff: engine.cutoff * exhaust.cutoff * (sport ? 1.07 : response ? 1.23 : 1),
+    bite: Math.max(0.018, Math.min(0.48, engine.bite + exhaust.bite + (response ? 0.045 : 0))),
+    overtone: exhaust.overtone || engine.overtone,
   }
 }
 
