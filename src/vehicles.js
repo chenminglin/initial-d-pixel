@@ -59,3 +59,14 @@ export function rivalVehicleFor(playerId, rivalId) {
   const chosen = rivalId !== playerId && vehicleById(rivalId)
   return chosen || vehicleById(playerId === 'fd3s' ? 'fc3s' : 'fd3s')
 }
+
+export function randomRivals(playerId, count = 3, random = Math.random) {
+  const pool = VEHICLES.filter((vehicle) => vehicle.id !== playerId)
+  const selected = []
+  for (let i = 0; i < count && pool.length; i++) {
+    const n = random()
+    const index = Number.isFinite(n) ? Math.max(0, Math.min(pool.length - 1, Math.floor(n * pool.length))) : 0
+    selected.push(pool.splice(index, 1)[0])
+  }
+  return selected
+}

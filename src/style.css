@@ -319,7 +319,8 @@ nav {
   height: 100%;
   background: #f6faff;
 }
-#rival {
+#rival,
+.rival-progress {
   background: #ffcb27;
   width: 6px;
   height: 12px;
@@ -774,6 +775,9 @@ nav {
   background: linear-gradient(165deg, #182f59, #0a1430 48%);
   position: relative;
 }
+#game[data-mode='finish'][data-race-mode='group'] .panel * {
+  touch-action: pan-y;
+}
 #game[data-mode='finish'] .panel:before {
   content: '';
   display: block;
@@ -911,6 +915,41 @@ nav {
 }
 #garage .garage-back span { display: inline-block; color: #ffcf25; font-size: 19px; margin-right: 3px; }
 #garage .garage-back:hover { background: #152d52; }
+#garage .garage-modes {
+  display: flex;
+  margin-left: auto;
+  background: #081429;
+}
+#garage .garage-modes button {
+  min-height: 44px;
+  width: clamp(80px, 27vw, 106px);
+  border: 1px solid #54729d;
+  color: #c6daf5;
+  font-size: 14px;
+  font-weight: bold;
+}
+#garage .garage-modes button:hover { background: #203e67; }
+#garage .garage-modes button[aria-pressed='true'] {
+  color: #081429;
+  background: #ffcf25;
+  border-color: #ffed98;
+  box-shadow: inset 0 -3px #ce870e;
+}
+#garage #garage-random {
+  display: grid;
+  min-height: 48px;
+  place-items: center;
+  border: 1px dashed #6387b7;
+  background: #102649;
+  color: #9de6ff;
+  font-size: 14px;
+  font-weight: bold;
+}
+#garage #garage-slot-player:disabled { cursor: default; }
+@media (max-width: 620px) {
+  #garage .garage-kicker { display: none; }
+  #garage .garage-modes { margin-left: 0; }
+}
 #garage .garage-match {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -922,7 +961,7 @@ nav {
   background: #091731;
   padding: 6px 0;
   margin: -6px 0 6px;
-  box-shadow: 0 -16px #091731;
+  box-shadow: 0 -2px #091731;
 }
 #garage .garage-match i { color: #ffcf25; font: italic 900 16px monospace; }
 #garage .garage-match button {
@@ -1515,6 +1554,11 @@ nav {
 }
 
 @media (orientation: landscape) and (max-height: 440px) {
+  #driver-standings[data-size='compact'] .driver-card {
+    --driver-cutout-height: 22px;
+    grid-template-columns: 22px minmax(0, 1fr);
+    min-height: 23px;
+  }
   @supports (height: clamp(1px, 2px, 3px)) {
     #driver-hud { --driver-duel-height: clamp(37px, calc(100vh - 220px - var(--b)), 68px); }
   }

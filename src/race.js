@@ -124,7 +124,7 @@ function rivalPlan(s, profile) {
     slip: b.dir * (slide + 0.095 * turnPhase * (1 - settle)),
   }
 }
-function rivalTick(bot, profile) {
+function rivalTick(bot, profile, forkLane = 0) {
   const s = bot.s
   const plan = rivalPlan(s, profile)
   const target = plan.limit + (bot.pad > 0 ? 13 : 0)
@@ -137,7 +137,7 @@ function rivalTick(bot, profile) {
   bot.s += bot.speed * DT
   const fork = splits.find(({ start, end }) => s > start - 68 && s < end + 15)
   const divided = separation(s) > 0
-  const routeSide = divided ? Math.sign(bot.lane) || (fork ? fork.fast : 1) : fork ? fork.fast : 0
+  const routeSide = divided ? Math.sign(bot.lane) || (fork ? fork.fast : 1) : forkLane || (fork ? fork.fast : 0)
   const targetLane = routeSide
     ? routeSide * 2.72
     : bot.side ? clamp(plan.line + bot.side * 1.48, -4, 4) : plan.line
@@ -167,6 +167,70 @@ function rivalTime(bot, time, profile) {
   return crossing(car, t)
 }
 
+// Hold lateral order through a pass. Start opening space before the cars
+// overlap, keeping the player's chosen line whenever there is room.
+function spacePack(cars, player) {
+  const divided = cars.some(car => separation(car.s) > 0)
+  for (const branch of divided ? [-1, 1] : [0]) {
+    const row = cars.filter(car => !branch || (car.lane < 0 ? -1 : 1) === branch)
+    if (!row.length || (!branch && row.length < 2)) continue
+    row.sort((a, b) => a.lane - b.lane)
+    const left = branch === 1 ? 1.45 : -4.35
+    const right = branch === -1 ? -1.45 : 4.35
+    let width = 2.9
+    // Neighbours by lane need not be neighbours by distance: two cars
+    // can be passing on either side of a third one several metres behind.
+    const gap = (a, b) => width * smooth((8 - abs(a.s - b.s)) / 2.4)
+    const lower = row.map(() => left)
+    const upper = row.map(() => right)
+    for (let i = 0; i < row.length; i++) {
+      for (let j = 0; j < i; j++) lower[i] = max(lower[i], lower[j] + gap(row[i], row[j]))
+    }
+    // A late move by the player may squeeze three cars onto one branch.
+    // Use the available width instead of forcing anyone across the island.
+    const span = lower.at(-1) - left
+    if (span > right - left) {
+      const scale = (right - left) / span
+      width *= scale
+      for (let i = 0; i < row.length; i++) lower[i] = left + (lower[i] - left) * scale
+    }
+    for (let i = row.length - 1; i >= 0; i--) {
+      for (let j = i + 1; j < row.length; j++) upper[i] = min(upper[i], upper[j] - gap(row[i], row[j]))
+    }
+    const pivot = row.includes(player) ? row.indexOf(player) : floor(row.length / 2)
+    for (let i = pivot; i >= 0; i--) {
+      for (let j = i + 1; j <= pivot; j++) upper[i] = min(upper[i], row[j].lane - gap(row[i], row[j]))
+      row[i].lane = clamp(row[i].lane, lower[i], upper[i])
+    }
+    for (let i = pivot + 1; i < row.length; i++) {
+      for (let j = 0; j < i; j++) lower[i] = max(lower[i], row[j].lane + gap(row[i], row[j]))
+      row[i].lane = clamp(row[i].lane, lower[i], upper[i])
+    }
+  }
+}
+
+// A packed fork can fit two cars per branch. Let the outside driver
+// choose the open lane on approach, never move across an existing divider.
+function groupTick(bots, profiles, player) {
+  const cars = player ? [player, ...bots] : bots.slice()
+  const routes = bots.map(bot => {
+    const fork = splits.find(f => bot.s > f.start - 68 && bot.s <= f.start)
+    if (!fork) return 0
+    const pack = cars.filter(car => abs(car.s - bot.s) < 20)
+    if (pack.length <= 2) return fork.fast
+    pack.sort((a, b) => (b.lane - a.lane) * fork.fast)
+    return pack.indexOf(bot) < 2 ? fork.fast : -fork.fast
+  })
+  bots.forEach((bot, i) => rivalTick(bot, profiles[i], routes[i]))
+  cars.sort((a, b) => b.s - a.s)
+  for (let start = 0; start < cars.length;) {
+    let end = start + 1
+    while (end < cars.length && cars[end - 1].s - cars[end].s < 8) end++
+    if (end - start > 1) spacePack(cars.slice(start, end), player)
+    start = end
+  }
+}
+
 // Arcade tuning multipliers, not real-world performance measurements. Keep the
 // default values at 1 so a Race without a selected vehicle drives as before.
 const BASE_PHYSICS = Object.freeze({ speed: 1, acceleration: 1, grip: 1, drift: 1 })
@@ -182,12 +246,22 @@ function vehiclePhysics(input, fallback = BASE_PHYSICS) {
 
 export class Race {
   constructor(physics, rivalPhysics) {
-    this.rivalProfile = rivalProfile(rivalPhysics)
+    const opponents = Array.isArray(rivalPhysics) && rivalPhysics.length === 3 ? rivalPhysics : [rivalPhysics]
+    this.rivalProfiles = Array.from(opponents, rivalProfile)
+    this.rivalProfile = this.rivalProfiles[0]
     this.physics = vehiclePhysics(physics)
     this.player = { ...opponent(), lane: -2.85 }
     this.pickup = null
     this.collected = 0
-    this.bot = opponent()
+    this.bots = this.rivalProfiles.map((_, i) => {
+      const car = opponent()
+      if (i > 0) car.s -= 8
+      if (i === 1) car.lane *= -1
+      return car
+    })
+    this.bot = this.bots[0]
+    this.botFinishes = this.bots.map(() => 0)
+    this.projected = this.bots.map(() => false)
     this.time = 0
     this.index = 0
     this.combo = 0
@@ -321,10 +395,11 @@ export class Race {
     const cleanSlide = slide && amount * 0.63 >= 0.17 && abs(p.slip) >= 0.17
     if (cleanSlide && !this.slideHitsWall) this.slideTime += DT * amount
     this.slideCooldown = max(0, this.slideCooldown - DT)
-    if (this.last && this.last.grade !== 'MISS') chase(p, this.bot.s - p.s)
+    const leader = this.bots.length === 1 ? this.bot.s : max(...this.bots.map(car => car.s))
+    if (this.last && this.last.grade !== 'MISS') chase(p, leader - p.s)
     const targetSpeed =
       46 * speed +
-      3.1 * draft(this.bot.s - p.s, p.s) -
+      3.1 * draft(leader - p.s, p.s) -
       (w * (4.5 + strength * 2.75 + 4.5 * (1 - inward))) / grip -
       (slide ? (inBend > 0.5 ? mix(5.5, 1.25, inward) : 1.25) : 0) +
       (this.nitro > 0 ? 23 : p.pad > 0 ? 18 : this.boost > 0 ? 15 : 0)
@@ -355,6 +430,10 @@ export class Race {
       s = p.s,
       b = curve(s)
     this.drive(p, b, weight(s, b))
+    if (this.bots.length > 1) {
+      this.tickGroup()
+      return
+    }
     const bot = this.bot
     if (abs(bot.s - s) > 15) bot.side = 0
     if (abs(bot.s - s) < 14 && !bot.side) bot.side = p.lane > 1 ? -1 : 1
@@ -385,14 +464,63 @@ export class Race {
     if (!this.rivalFinish && this.bot.s >= FINISH) this.rivalFinish = crossing(this.bot, this.time)
     if (p.s >= FINISH) {
       this.finish = crossing(p, this.time)
-      if (!this.rivalFinish) this.rivalFinish = rivalTime(this.bot, this.time, this.rivalProfile)
+      if (!this.rivalFinish) {
+        this.projected[0] = true
+        this.rivalFinish = rivalTime(this.bot, this.time, this.rivalProfile)
+      }
     }
   }
+  tickGroup() {
+    const p = this.player
+    const lane = p.lane
+    groupTick(this.bots, this.rivalProfiles, p)
+    if ((p.lane - lane) * this.vx < 0) this.vx = 0
+    this.time += DT
+    this.recordCrossings(this.bots, this.time)
+    if (p.s < FINISH) return
+    this.finish = crossing(p, this.time)
+    // Continue the entire field on copies: remaining cars can still interact
+    // and choose different fork routes. Freeze the live scene at the line.
+    const cars = this.bots.map(car => ({ ...car }))
+    let time = this.time
+    while (this.botFinishes.includes(0)) {
+      groupTick(cars, this.rivalProfiles)
+      time += DT
+      this.recordCrossings(cars, time, true)
+    }
+  }
+  recordCrossings(cars, time, projected = false) {
+    cars.forEach((car, i) => {
+      if (this.botFinishes[i] || car.s < FINISH) return
+      const finish = crossing(car, time)
+      this.botFinishes[i] = finish
+      this.projected[i] = projected
+      if (!this.rivalFinish || finish < this.rivalFinish) this.rivalFinish = finish
+    })
+  }
+  standings() {
+    const cars = [this.player, ...this.bots]
+    const rows = cars.map((_, index) => ({
+      index,
+      finish: !index ? this.finish : this.bots.length === 1 ? this.rivalFinish : this.botFinishes[index - 1],
+      projected: index > 0 && this.projected[index - 1],
+    }))
+    rows.sort((a, b) => {
+      // A dead heat is not a win, matching the duel's strict finish check.
+      if (a.finish || b.finish) return (a.finish || Infinity) - (b.finish || Infinity) || b.index - a.index
+      return cars[b.index].s - cars[a.index].s
+    })
+    return rows.map((row, i) => ({ ...row, rank: i + 1 }))
+  }
   report() {
-    const target = this.rivalFinish,
-      win = this.finish < target
+    const target = this.rivalFinish
+    const place = this.bots.length === 1
+      ? (this.finish < target ? 1 : 2)
+      : this.standings().find(row => row.index === 0).rank
+    const win = place === 1
     return {
       win,
+      place,
       delta: target - this.finish,
       rank: win ? (this.perfect >= 15 ? 'S' : 'A') : this.perfect >= 5 ? 'B' : 'C',
     }

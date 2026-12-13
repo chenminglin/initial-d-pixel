@@ -13,9 +13,17 @@ export class Garage {
     this.onBack = onBack
     this.root = byId('garage')
     this.roster = byId('garage-roster')
+    this.modes = { duel: byId('garage-mode-duel'), group: byId('garage-mode-group') }
+    for (const [mode, button] of Object.entries(this.modes)) {
+      button.addEventListener('click', () => {
+        if (!this.match || this.mode === mode) return
+        this.setMatch(this.match.player, this.match.rival ?? this.duelRival, mode)
+      })
+    }
     this.slots = { player: byId('garage-slot-player'), rival: byId('garage-slot-rival') }
     for (const [side, slot] of Object.entries(this.slots)) {
       slot.addEventListener('click', () => {
+        if (this.mode === 'group') return
         this.active = side
         this.renderMatch()
       })
@@ -68,19 +76,31 @@ export class Garage {
       return button
     })
     this.confirm.addEventListener('click', () => {
-      if (this.match && !this.root.hidden) this.onStart(this.match.player, this.match.rival)
+      if (this.match && !this.root.hidden) this.onStart(this.match.player, this.match.rival, this.mode)
     })
     this.back.addEventListener('click', () => this.onBack())
     this.root.addEventListener('keydown', (event) => this.keydown(event))
     this.setMatch(initialId, initialRivalId)
   }
-  setMatch(playerId, rivalId) {
+  setMatch(playerId, rivalId, mode = 'duel') {
+    this.mode = mode === 'group' ? 'group' : 'duel'
+    const group = this.mode === 'group'
+    this.root.dataset.mode = this.mode
+    this.modes.duel.setAttribute('aria-pressed', String(!group))
+    this.modes.group.setAttribute('aria-pressed', String(group))
+    this.slots.rival.hidden = group
+    this.slots.player.disabled = group
+    byId('garage-random').hidden = !group
+    byId('garage-duel-tip').hidden = group
+    byId('garage-group-tip').hidden = !group
     const player = this.vehicles.find(v => v.id === playerId) || this.vehicles[0]
     const others = this.vehicles.filter(v => v !== player)
     const rival = others.find(v => v.id === rivalId) ||
       others.find(v => v.id === rivalVehicleFor(player.id).id) || others[0]
-    this.match = rival ? { player: player.id, rival: rival.id } : null
-    this.confirm.disabled = !this.match
+    // Remember the duel choice independently: driving that car in a group isn't a swap.
+    this.duelRival = group ? rivalId : rival?.id
+    this.match = rival ? { player: player.id, rival: group ? null : rival.id } : null
+    this.confirm.disabled = !this.match || (group && others.length < 3)
     this.active = 'player'
     if (this.match) this.renderMatch()
   }
@@ -104,10 +124,10 @@ export class Garage {
     const previous = this.match[this.active]
     if (id !== previous) {
       const other = this.active === 'player' ? 'rival' : 'player'
-      if (this.match[other] === id) this.match[other] = previous
+      if (this.mode === 'duel' && this.match[other] === id) this.match[other] = previous
       this.match[this.active] = id
       this.renderMatch()
-      if (notify) this.onSelect(this.match.player, this.match.rival)
+      if (notify) this.onSelect(this.match.player, this.match.rival, this.mode)
     }
     if (focus) this.buttons[this.selection].focus()
     return true
@@ -115,9 +135,13 @@ export class Garage {
   renderMatch() {
     if (!this.match) return
     for (const [side, slot] of Object.entries(this.slots)) {
+      slot.setAttribute('aria-pressed', String(side === this.active))
+      if (slot.hidden) {
+        delete slot.dataset.vehicle
+        continue
+      }
       const car = this.vehicles.find(v => v.id === this.match[side])
       slot.dataset.vehicle = car.id
-      slot.setAttribute('aria-pressed', String(side === this.active))
       slot.querySelector('b').textContent = car.shortName
       slot.querySelector('strong').textContent = car.driver
     }
@@ -188,7 +212,7 @@ export class Garage {
         if (!event.repeat) this.confirm.click()
       }
     } else if (key === 'Tab') {
-      const first = this.back
+      const first = this.modes.duel
       const last = this.confirm
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault()

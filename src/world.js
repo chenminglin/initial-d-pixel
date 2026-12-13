@@ -107,7 +107,8 @@ export class World {
     return this.garageModels.get(key)
   }
   setVehicle(id, rivalId) {
-    this.models = [this.modelFor(id), this.modelFor(rivalVehicleFor(id, rivalId).id)]
+    const opponents = Array.isArray(rivalId) ? rivalId : [rivalVehicleFor(id, rivalId).id]
+    this.models = [id, ...opponents].map((key) => this.modelFor(key))
   }
   previewVehicle(id, angle) {
     return this.modelFor(id).render(angle, 0, 0, 0)
@@ -122,6 +123,8 @@ export class World {
     const glows = this.glows,
       { player, bot, time } = race,
       s = player.s
+    const opponents = race.bots || [bot]
+    const lead = opponents.reduce((front, car) => car.s > front.s ? car : front, bot)
     const origin = road(s),
       front = road(s + 26),
       behind = road(s - 9)
@@ -143,7 +146,7 @@ export class World {
     // When leading, leave space for the trailing car above the thumb prompt.
     const cx = w / 2 - view * player.lane * zoom * 0.18 + sin(time * 104) * shock * 3,
       cy =
-        h * (view < 0 ? 0.34 + 0.065 * clamp((s - bot.s) / 9) : 0.615 - 0.09 * clamp((s - bot.s) / 9)) +
+        h * (view < 0 ? 0.34 + 0.065 * clamp((s - lead.s) / 9) : 0.615 - 0.09 * clamp((s - lead.s) / 9)) +
         cos(time * 71) * shock * 2
     function screen(p, z = 0) {
       const x = p.x - origin.x,
@@ -328,7 +331,7 @@ export class World {
           )
       }
     }
-    const vehicles = [player, bot].map((car, i) => ({ car, i, p: pose(car) }))
+    const vehicles = [player, ...opponents].map((car, i) => ({ car, i, p: pose(car) }))
     if (time - this.lastEmit > 0.029) {
       this.lastEmit = time
       for (const { car, p, i } of vehicles) {
@@ -378,7 +381,7 @@ export class World {
         ...screen(place(p, 2.25, 1.1)),
         ...screen(place(p, 2.25, -1)),
       )
-      const thrust = i ? clamp(bot.pad * 3) : jet
+      const thrust = i ? clamp(car.pad * 3) : jet
       if (thrust > 0) {
         const flame = (!i && race.nitro > 0 ? 4.6 : 2.7) * thrust * (1 + 0.15 * sin(time * 54))
         for (const side of [-1, 1]) {
@@ -403,7 +406,7 @@ export class World {
       c.drawImage(body, round(x - size * 0.49), round(y - size * 0.55), round(size), round(size))
       for (const side of [-1, 1]) {
         const [tx, ty] = screen(place(p, -2.14, 0.54 * side), 0.58 + lift)
-        const braking = i && bot.braking
+        const braking = i && car.braking
         lamp(tx, ty, zoom * (braking ? 1.42 : 0.82), 1, braking ? 1.0 : 0.72)
         rect(c, braking ? '#ff6a61' : '#ff957b', tx - 1, ty, 3, braking ? 2 : 1)
       }

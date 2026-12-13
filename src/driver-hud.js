@@ -75,6 +75,7 @@ export class DriverHUD {
     this.assign(this.player, playerVehicle, '你')
     this.assign(this.resultPlayer, playerVehicle, '你')
     this.assign(this.resultRival, rivalVehicle, '对手')
+    this.resultRival.el.hidden = !rivalVehicle
     this.setStandings([])
     for (const vehicle of [playerVehicle, rivalVehicle]) {
       const driver = modelId(vehicle)
@@ -92,8 +93,7 @@ export class DriverHUD {
     this.state(entry, 'neutral', true)
   }
 
-  // Future leaderboard entry point. The normal game only calls setDrivers()
-  // with one real rival; the roster never invents additional cars.
+  // Rank changes re-order existing cards; group opponents use neutral portraits.
   setStandings(standings) {
     const seen = new Set()
     const rows = (Array.isArray(standings) ? standings : [])
@@ -185,11 +185,12 @@ export class DriverHUD {
     }
   }
 
-  results(win) {
-    this.resultPlayer.role.textContent = win ? '你 · 获胜' : '你 · 落败'
+  results(win, place = 0) {
+    this.resultPlayer.role.textContent = place ? '你 · 第 ' + place + ' 名' : win ? '你 · 获胜' : '你 · 落败'
     this.resultRival.role.textContent = win ? '对手 · 落败' : '对手 · 获胜'
+    this.resultRival.el.hidden = !!place
     this.state(this.resultPlayer, win ? 'cheer' : 'shock')
-    this.state(this.resultRival, this.rival.el.hidden ? 'neutral' : win ? 'shock' : 'cheer')
+    this.state(this.resultRival, place || this.rival.el.hidden ? 'neutral' : win ? 'shock' : 'cheer')
   }
 
   state(entry, state, force = false) {

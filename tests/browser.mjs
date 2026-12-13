@@ -277,6 +277,62 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     await click('pause')
     await click('back')
     assert.equal(await mode(), 'home')
+    await click('start')
+    await click('garage-mode-group')
+    assert.ok(await page.locator('#garage-slot-rival').isHidden(), 'group race draws opponents, no picker')
+    assert.equal(await page.locator('.garage-car:visible').count(), 12)
+    async function withDraw(button, draw) {
+      await page.evaluate(({ button, draw }) => {
+        const orig = Math.random
+        try {
+          Math.random = () => draw
+          document.getElementById(button).click()
+        } finally { Math.random = orig }
+      }, { button, draw })
+    }
+    await withDraw('garage-start', 0)
+    assert.equal(await mode(), 'count')
+    const getField = async () => (await page.locator('#game').getAttribute('data-rival-vehicles')).split(',')
+    const firstField = await getField()
+    assert.equal(new Set(firstField).size, 3)
+    assert.ok(!firstField.includes('ae86'))
+    const board = page.locator('#driver-standings')
+    assert.ok(await page.locator('#driver-rival').isHidden())
+    assert.ok(await board.isVisible())
+    assert.deepEqual(await board.locator('[data-rank]').evaluateAll(rows => rows.map(row => row.dataset.rank)), ['1','2','3','4'])
+    assert.equal(await board.locator('[data-player=true]').count(), 1)
+    await page.waitForFunction(() =>
+      document.querySelectorAll('#driver-standings [data-player=false] img:not([hidden])').length === 3)
+    assert.equal(await board.locator('[data-player=false][data-state="neutral"]').count(), 3)
+    assert.equal(await page.locator('.progress i').count(), 3)
+    await shot('group-grid')
+    const gridOrder = await board.locator('[data-driver-key]').evaluateAll(rows => rows.map(row => row.dataset.driverKey))
+    for (const [width, height] of [[320, 568], [740, 360]]) {
+      await page.setViewportSize({ width, height })
+      const rails = await board.evaluate(el => ({ visible: el.clientHeight, contents: el.scrollHeight }))
+      assert.ok(rails.visible >= rails.contents - 1, 'all four standings are visible at ' + width + '×' + height)
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await drive(100, false)
+    assert.match(await page.locator('#gap').innerText(), /第 [1-4]\/4/)
+    assert.notDeepEqual(
+      await board.locator('[data-driver-key]').evaluateAll(rows => rows.map(row => row.dataset.driverKey)), gridOrder,
+    )
+    assert.equal(await board.locator('[data-player=false][data-state="neutral"]').count(), 3)
+    await shot('group-running')
+    await drive(1150, false)
+    assert.equal(await mode(), 'finish')
+    assert.match(await page.locator('#report').innerText(), /#1[\s\S]*#2[\s\S]*#3[\s\S]*#4/)
+    assert.ok(await page.locator('#result-driver-rival').isHidden(), 'no fictitious single rival in group results')
+    await shot('group-result')
+    await withDraw('continue', 0.9999)
+    assert.equal(await mode(), 'count')
+    const secondField = await getField()
+    assert.equal(new Set(secondField).size, 3)
+    assert.notDeepEqual(secondField, firstField)
+    await click('pause')
+    await click('back')
+    assert.equal(await mode(), 'home')
     await page.setViewportSize({ width: 320, height: 568 })
     await page.evaluate(() => window.step())
     await shot('small')
