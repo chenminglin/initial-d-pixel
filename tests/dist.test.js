@@ -12,6 +12,7 @@ test('one entry, packaged assets only, external classic JS', async () => {
   const read = (f) => readFile(new URL(f, root), 'utf8')
   const [page, script, css] = await Promise.all(['index.html', 'app.js', 'style.css'].map(read))
   assert.ok(/<script defer src="\.\/app\.js"><\/script>/.test(page))
+  assert.deepEqual([...page.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((match) => match[1]), ['./style.css'])
   assert.doesNotMatch(page, / on\w+=|<iframe|javascript:|type="module"/i)
   assert.doesNotMatch(
     script,

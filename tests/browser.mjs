@@ -76,6 +76,16 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     const shot = (id) => page.screenshot({ path: 'checks/' + name + '-' + id + '.png', timeout: 5000 })
     await page.evaluate(() => window.step())
     await shot('home')
+    for (const [width, height] of [[320, 568], [740, 360], [568, 320]]) {
+      await page.setViewportSize({ width, height })
+      const [title, start, action] = await Promise.all(['#home h1', '#start', '#home .actions']
+        .map(selector => page.locator(selector).boundingBox()))
+      assert.ok(title.y + title.height + 6 < action.y, 'title and menu do not overlap')
+      assert.ok(start.height >= 44 && start.x >= 0 && start.x + start.width <= width)
+      assert.ok(action.y + action.height <= height, 'entry menu fits without scrolling')
+      await shot('home-' + width)
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
     assert.equal(await page.locator('#game').getAttribute('data-view'), 'down')
     await click('view')
     assert.equal(await page.locator('#game').getAttribute('data-view'), 'up')
@@ -345,7 +355,7 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     assert.equal(await page.locator('.progress i').count(), 3)
     await shot('group-grid')
     const gridOrder = await board.locator('[data-driver-key]').evaluateAll(rows => rows.map(row => row.dataset.driverKey))
-    for (const [width, height] of [[320, 568], [740, 360]]) {
+    for (const [width, height] of [[320, 568], [740, 360], [568, 320]]) {
       await page.setViewportSize({ width, height })
       const rails = await board.evaluate(el => ({ visible: el.clientHeight, contents: el.scrollHeight }))
       assert.ok(rails.visible >= rails.contents - 1, 'all four standings are visible at ' + width + '×' + height)

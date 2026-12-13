@@ -26,7 +26,9 @@ await build({
   format: 'iife',
   outfile: dir + '/app.js',
 })
-const css = await transform(await readFile('src/style.css', 'utf8'), {
+const styleFiles = ['style.css', 'arcade-home.css', 'arcade-garage.css', 'arcade-race.css']
+const styles = await Promise.all(styleFiles.map((file) => readFile('src/' + file, 'utf8')))
+const css = await transform(styles.join('\n'), {
   loader: 'css',
   minify: true,
   target,
@@ -34,5 +36,6 @@ const css = await transform(await readFile('src/style.css', 'utf8'), {
 await writeFile(dir + '/style.css', css.code)
 const html = (await readFile('index.html', 'utf8'))
   .replace('./src/style.css', './style.css')
+  .replace(/^ *<link rel="stylesheet" href="\.\/src\/arcade-[a-z]+\.css">\r?\n/gm, '')
   .replace('type="module" src="./src/main.js"', 'defer src="./app.js"')
 await writeFile(dir + '/index.html', html)

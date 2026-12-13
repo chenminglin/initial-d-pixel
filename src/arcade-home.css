@@ -1,0 +1,120 @@
+/* Title screen. Let the pixel-art mountain scene stay in the foreground. */
+#game {
+  --arcade-ink: #07111f;
+  --arcade-amber: #ffcb44;
+  --arcade-cyan: #78ddf0;
+}
+#home::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(0deg, #040a18f2 0%, #07111fb5 12%, transparent 33%),
+    linear-gradient(180deg, #060c1a9c, transparent 35%);
+}
+#home .home-lockup {
+  position: absolute;
+  left: 50%;
+  top: calc(11.4vh + var(--t));
+  transform: translateX(-50%);
+  width: min(91%, 610px, 74vh);
+}
+#home .home-night-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: clamp(6px, 1.2vh, 13px);
+  padding: 5px 11px;
+  border: 1px solid #7997ad76;
+  border-left: 2px solid var(--arcade-amber);
+  background: #071426df;
+  color: #f3f6ff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+#home .home-night-label i {
+  width: 5px;
+  height: 5px;
+  background: var(--arcade-amber);
+  box-shadow: 0 0 8px #ffbf52b3;
+  transform: rotate(45deg);
+}
+#home .home-night-label span {
+  color: #a7d6ed;
+  font: 700 10px monospace;
+  letter-spacing: .13em;
+}
+#home h1,
+#game.compact #home h1 {
+  position: static;
+  width: 100%;
+  max-width: none;
+  transform: none;
+  filter: drop-shadow(0 6px 3px #07111f90);
+}
+#home .actions {
+  width: min(83%, 415px);
+  top: auto;
+  bottom: calc(5.8vh + var(--b));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+.home-start-top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 auto 9px;
+  color: #d3e4f3;
+  font: 700 10px monospace;
+  letter-spacing: .21em;
+}
+.home-start-top i {
+  height: 5px;
+  flex: 1;
+  opacity: .8;
+  background: repeating-linear-gradient(-55deg, #81a0bd4a 0 4px, transparent 4px 7px);
+}
+#home #start {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: clamp(51px, 7.25vh, 72px);
+  border: 1px solid #fff09c;
+  background: linear-gradient(104deg, #ffe77d 0%, #ffd255 42%, #f6ac22 100%);
+  clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+  box-shadow: inset 0 -4px #a9561666, inset 0 2px #fff9bd99;
+}
+#home #start:hover { background: #fff096; }
+#home #start:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #123250; }
+#home #start:disabled { filter: saturate(.58); }
+#home .tip {
+  display: flex;
+  place-content: center;
+  align-items: center;
+  gap: clamp(5px, 1.9vw, 13px);
+  margin: 12px 0 0;
+  white-space: nowrap;
+  letter-spacing: .03em;
+  font-size: clamp(11px, 3vw, 13px);
+}
+#home .tip b { margin: 0; background: var(--arcade-cyan); transform: rotate(45deg); }
+#home #best:not(:empty) {
+  margin: 10px 0 0;
+  color: #bfeefe;
+}
+#game[data-mode='home'] nav .square {
+  background: #07192bdd;
+  border: 1px solid #718baa;
+  box-shadow: inset 0 -3px #728aaf39, 0 3px #030917;
+}
+#game[data-mode='home'] nav .square:hover { background: #1c3859; }
+@media (max-height: 510px) and (orientation: landscape) {
+  #home .home-lockup { top: calc(5.2vh + var(--t)); width: min(54vw, 72vh); }
+  #home .actions { bottom: calc(3.4vh + var(--b)); width: min(56%, 355px); }
+  #home #start { height: 44px; min-height: 44px; font-size: 19px; }
+  #home .tip { margin-top: 7px; }
+  .home-start-top { margin-bottom: 6px; }
+}
