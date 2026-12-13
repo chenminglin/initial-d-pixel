@@ -74,9 +74,12 @@
         <div class="driver-frame"><img alt="" decoding="async" hidden></div>
         <div class="driver-caption"><span data-driver-role>你</span><b data-driver-name></b></div>
       </div>
-      <div id="driver-rival" class="driver-card driver-card--rival" data-state="neutral">
-        <div class="driver-frame"><img alt="" decoding="async" hidden></div>
-        <div class="driver-caption"><span data-driver-role>对手</span><b data-driver-name></b></div>
+      <div id="driver-rivals" aria-label="比赛排名">
+        <div id="driver-rival" class="driver-card driver-card--rival" data-state="neutral">
+          <div class="driver-frame"><img alt="" decoding="async" hidden></div>
+          <div class="driver-caption"><span data-driver-role>对手</span><b data-driver-name></b></div>
+        </div>
+        <div id="driver-standings" role="list" aria-label="按名次排序" tabindex="0" hidden></div>
       </div>
     </div>
     <div id="call"><b id="turn"></b><span id="guide"></span><div id="bar"><i></i></div></div>

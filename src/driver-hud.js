@@ -2,15 +2,11 @@ const stateLabels = { neutral: '专注', drift: '漂移中', cheer: '振奋', sh
 const expressions = ['neutral', 'drift', 'cheer', 'shock']
 const recent = (event, time, seconds) =>
   !!event && Number.isFinite(event.time) && time >= event.time && time - event.time <= seconds
+const modelId = (vehicle) => vehicle && /^[a-z0-9]+$/i.test(vehicle.id) ? vehicle.id : ''
+const portraitPath = (id, state) => './art/drivers/racing/' + id + '-' + state + '.png'
+const fallbackPath = (id) => './art/drivers/' + id + '.png'
 
-function portraitPath(id, state) {
-  return state === 'neutral'
-    ? './art/drivers/' + id + '.png'
-    : './art/drivers/expressions/' + id + '-' + state + '.png'
-}
-
-function card(id) {
-  const el = document.getElementById(id)
+function card(el) {
   return {
     el,
     image: el.querySelector('img'),
@@ -23,49 +19,137 @@ function card(id) {
   }
 }
 
+function rankCard() {
+  const el = document.createElement('div')
+  el.className = 'driver-card driver-card--standing'
+  el.setAttribute('role', 'listitem')
+  el.innerHTML = '<div class="driver-frame"><img alt="" decoding="async" hidden></div>' +
+    '<div class="driver-caption"><span data-driver-role></span><b data-driver-name></b></div>'
+  return card(el)
+}
+
 export class DriverHUD {
   constructor() {
     this.race = document.getElementById('driver-hud')
     this.finish = document.getElementById('driver-results')
-    this.cards = [
-      card('driver-player'),
-      card('driver-rival'),
-      card('result-driver-player'),
-      card('result-driver-rival'),
-    ]
+    this.rail = document.getElementById('driver-standings')
+    this.player = card(document.getElementById('driver-player'))
+    this.rival = card(document.getElementById('driver-rival'))
+    this.resultPlayer = card(document.getElementById('result-driver-player'))
+    this.resultRival = card(document.getElementById('result-driver-rival'))
+    this.cards = [this.player, this.rival, this.resultPlayer, this.resultRival]
+    this.standings = new Map()
     this.images = new Map()
     this.mode = ''
-    for (const entry of this.cards) {
-      entry.image.addEventListener('error', () => {
-        const url = entry.image.getAttribute('src')
-        if (!url || url !== entry.displayed) return
-        const image = this.images.get(url)
-        if (image) image.status = 'missing'
-        const affected = this.cards.filter((other) => other.displayed === url)
-        for (const other of affected) {
-          this.clear(other)
-          this.draw(other)
-        }
-      })
-    }
+    this.rail.addEventListener('keydown', (event) => {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) {
+        event.stopPropagation()
+      }
+    })
+    this.baseRival = null
+    for (const entry of this.cards) this.listen(entry)
+  }
+
+  listen(entry) {
+    entry.image.addEventListener('error', () => {
+      const url = entry.image.getAttribute('src')
+      if (!url || url !== entry.displayed) return
+      const image = this.images.get(url)
+      if (image) image.status = 'missing'
+      for (const other of this.allCards()) {
+        if (other.displayed !== url) continue
+        this.clear(other)
+        this.draw(other)
+      }
+    })
+  }
+
+  allCards() {
+    return this.cards.concat(Array.from(this.standings.values()))
   }
 
   setDrivers(playerVehicle, rivalVehicle) {
-    const vehicles = [playerVehicle, rivalVehicle]
-    this.cards.forEach((entry, n) => {
-      const vehicle = vehicles[n % 2]
-      const model = vehicle && /^[a-z0-9]+$/i.test(vehicle.id) ? vehicle.id : ''
-      if (entry.model !== model) this.clear(entry)
-      entry.model = model
-      entry.driver = (vehicle && (vehicle.driver || vehicle.name)) || '未命名车手'
-      if (entry.name.textContent !== entry.driver) entry.name.textContent = entry.driver
-      entry.role.textContent = n % 2 ? '对手' : '你'
-      this.state(entry, 'neutral', true)
-    })
-    for (const vehicle of vehicles) {
-      if (!vehicle || !/^[a-z0-9]+$/i.test(vehicle.id)) continue
-      for (const state of expressions) this.load(portraitPath(vehicle.id, state))
+    this.baseRival = rivalVehicle
+    this.assign(this.player, playerVehicle, '你')
+    this.assign(this.resultPlayer, playerVehicle, '你')
+    this.assign(this.resultRival, rivalVehicle, '对手')
+    this.setStandings([])
+    const driver = modelId(playerVehicle)
+    if (driver) for (const state of expressions) this.load(portraitPath(driver, state))
+  }
+
+  assign(entry, vehicle, role) {
+    const model = modelId(vehicle)
+    if (entry.model !== model) this.clear(entry)
+    entry.model = model
+    entry.driver = (vehicle && (vehicle.driver || vehicle.name)) || '未命名车手'
+    if (entry.name.textContent !== entry.driver) entry.name.textContent = entry.driver
+    if (entry.role.textContent !== role) entry.role.textContent = role
+    this.state(entry, 'neutral', true)
+  }
+
+  // Future leaderboard entry point. The normal game only calls setDrivers()
+  // with one real rival; the roster never invents additional cars.
+  setStandings(standings) {
+    const seen = new Set()
+    const rows = (Array.isArray(standings) ? standings : [])
+      .filter((row) => {
+        if (!row || row.key == null || !modelId(row.vehicle) || seen.has(String(row.key))) return false
+        seen.add(String(row.key))
+        return true
+      })
+      .map((row, index) => ({
+        key: String(row.key),
+        rank: Number.isFinite(Number(row.rank)) && row.rank > 0 ? Number(row.rank) : null,
+        player: row.player === true,
+        vehicle: row.vehicle,
+        index,
+      }))
+      .sort((a, b) => (a.rank || Infinity) - (b.rank || Infinity) || a.index - b.index)
+    const opponents = rows.filter((row) => !row.player)
+    const multi = opponents.length > 1
+    this.race.dataset.opponents = String(rows.length ? opponents.length : Number(!!this.baseRival))
+    this.rail.hidden = !multi
+    this.rival.el.hidden = multi || (rows.length > 0 && opponents.length === 0) ||
+      (!rows.length && !this.baseRival)
+    if (!multi) {
+      this.rail.textContent = ''
+      this.standings.clear()
+      const lone = opponents[0]
+      delete this.rival.el.dataset.rank
+      delete this.rival.el.dataset.driverKey
+      if (lone) {
+        this.rival.el.dataset.driverKey = lone.key
+        if (lone.rank !== null) this.rival.el.dataset.rank = String(lone.rank)
+      }
+      this.assign(this.rival, lone ? lone.vehicle : this.baseRival,
+        lone && lone.rank !== null ? '#' + lone.rank + ' 对手' : '对手')
+      return
     }
+
+    // Reuse nodes so repeated rankings do not reload or flash their images.
+    this.rail.dataset.size = rows.length > 5 ? 'dense' : 'compact'
+    const keys = new Set(rows.map((row) => row.key))
+    for (const [key, entry] of this.standings) {
+      if (keys.has(key)) continue
+      entry.el.remove()
+      this.standings.delete(key)
+    }
+    rows.forEach((row, index) => {
+      let entry = this.standings.get(row.key)
+      if (!entry) {
+        entry = rankCard()
+        this.listen(entry)
+        this.standings.set(row.key, entry)
+      }
+      entry.el.dataset.driverKey = row.key
+      entry.el.dataset.player = String(row.player)
+      entry.el.dataset.rank = row.rank === null ? '' : String(row.rank)
+      this.assign(entry, row.vehicle, (row.rank === null ? '' : '#' + row.rank + ' ') +
+        (row.player ? '你' : '对手'))
+      const position = this.rail.children[index]
+      if (position !== entry.el) this.rail.insertBefore(entry.el, position || null)
+    })
   }
 
   setMode(mode) {
@@ -78,8 +162,7 @@ export class DriverHUD {
   update(race, mode) {
     if (typeof mode === 'string') this.setMode(mode)
     if (this.mode === 'count') {
-      this.state(this.cards[0], 'neutral')
-      this.state(this.cards[1], 'neutral')
+      this.state(this.player, 'neutral')
       return
     }
     if (!race || this.mode !== 'playing') return
@@ -87,17 +170,15 @@ export class DriverHUD {
     const goodGrade = race.last && (race.last.grade === 'PERFECT' || race.last.grade === 'GREAT')
     const happy = race.nitro > 0 || recent(race.lastDrift, time, 0.72) ||
       (goodGrade && recent(race.last, time, 1.1))
-    this.state(this.cards[0], race.impact > 0.14 ? 'shock' : happy ? 'cheer' :
+    this.state(this.player, race.impact > 0.14 ? 'shock' : happy ? 'cheer' :
       race.drifting ? 'drift' : 'neutral')
-    const bot = race.bot
-    this.state(this.cards[1], bot && bot.drifting ? 'drift' : bot && bot.pad > 0 ? 'cheer' : 'neutral')
   }
 
   results(win) {
-    this.cards[2].role.textContent = win ? '你 · 获胜' : '你 · 落败'
-    this.cards[3].role.textContent = win ? '对手 · 落败' : '对手 · 获胜'
-    this.state(this.cards[2], win ? 'cheer' : 'shock')
-    this.state(this.cards[3], win ? 'shock' : 'cheer')
+    this.resultPlayer.role.textContent = win ? '你 · 获胜' : '你 · 落败'
+    this.resultRival.role.textContent = win ? '对手 · 落败' : '对手 · 获胜'
+    this.state(this.resultPlayer, win ? 'cheer' : 'shock')
+    this.state(this.resultRival, 'neutral')
   }
 
   state(entry, state, force = false) {
@@ -115,10 +196,10 @@ export class DriverHUD {
     this.images.set(path, record)
     const done = (status) => {
       record.status = status
-      // The current expression may have changed while this image was in flight.
-      for (const entry of this.cards) {
+      for (const entry of this.allCards()) {
         if (entry.model && (path === portraitPath(entry.model, entry.state) ||
-          path === portraitPath(entry.model, 'neutral'))) this.draw(entry)
+          path === portraitPath(entry.model, 'neutral') ||
+          path === fallbackPath(entry.model))) this.draw(entry)
       }
     }
     image.onload = () => done('ready')
@@ -131,6 +212,7 @@ export class DriverHUD {
     entry.displayed = ''
     entry.image.hidden = true
     entry.image.removeAttribute('src')
+    delete entry.el.dataset.asset
   }
 
   draw(entry) {
@@ -139,16 +221,25 @@ export class DriverHUD {
     const desired = portraitPath(entry.model, entry.state)
     const desiredImage = this.load(desired)
     const neutralImage = this.load(neutral)
-    // While an asset is loading or when an optional state is absent, use the
-    // neutral portrait without ever flashing a missing-image icon.
-    const next = desiredImage.status === 'ready' ? desired :
+    let next = desiredImage.status === 'ready' ? desired :
       neutralImage.status === 'ready' ? neutral : ''
+    let usingFallback = false
+    // Wait for neutral racing art before loading the garage crop; this avoids
+    // flashing the wrong composition while the transparent art is loading.
+    if (!next && neutralImage.status === 'missing') {
+      const fallback = fallbackPath(entry.model)
+      if (this.load(fallback).status === 'ready') {
+        next = fallback
+        usingFallback = true
+      }
+    }
     if (!next) {
-      if (entry.displayed) this.clear(entry)
+      if (entry.displayed && !this.images.get(entry.displayed)) this.clear(entry)
       return
     }
     if (next === entry.displayed) return
     entry.displayed = next
+    entry.el.dataset.asset = usingFallback ? 'fallback' : 'racing'
     entry.image.setAttribute('src', next)
     entry.image.hidden = false
   }

@@ -22,4 +22,5 @@ test('one entry, packaged assets only, external classic JS', async () => {
   assert.ok(files.includes('art/logo.png'))
   assert.equal(files.filter((file) => /^art[\\/]drivers[\\/][^\\/]+\.png$/.test(file)).length, 12)
   assert.equal(files.filter((file) => /^art[\\/]drivers[\\/]expressions[\\/].+\.png$/.test(file)).length, 36)
+  assert.equal(files.filter((file) => /^art[\\/]drivers[\\/]racing[\\/].+\.png$/.test(file)).length, 48)
 })
