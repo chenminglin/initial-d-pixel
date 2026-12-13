@@ -263,6 +263,8 @@ export class Race {
     const dir = b ? b.dir : 0,
       strength = b ? abs(b.angle) : 0
     const input = this.steer,
+      amount = abs(input),
+      inward = max(0, input * dir),
       slide = this.drifting
     const inBend = b ? clamp((p.s - b.start + 6) / 12) * clamp((b.end + 6 - p.s) / 12) : 0
     const { speed, acceleration, grip, drift } = this.physics
@@ -270,8 +272,11 @@ export class Race {
     const response = slide ? 6 * drift : 11 * grip
     const camber = (sweep(p.s + 1) - sweep(p.s - 1)) * 28 * clamp(p.speed / 46)
     let lateral = input * (slide ? mix(4.3, 7, inBend) : 9) - outward - camber
-    if (slide && input === dir) {
-      lateral = mix(lateral, dir * 3.4 - p.lane * 1.6, inBend)
+    if (slide && inward > 0) {
+      // Interpolate from passive outward slip to the guided full-lock line.
+      // Scaling the blend alone would oversteer near full lock on the inside.
+      const guided = dir * 3.4 - p.lane * 1.6
+      lateral = mix(lateral, mix(guided, -outward - camber, 1 - inward), inBend)
     }
     this.vx = mix(this.vx, lateral * clamp(p.speed / 20), DT * response)
     const previousSide = p.lane < 0 ? -1 : 1
@@ -297,15 +302,16 @@ export class Race {
         this.vx = -side * 5
       } else if (this.vx * side > 0) this.vx = 0
     }
-    if (slide && abs(p.slip) >= 0.17 && !this.slideHitsWall) this.slideTime += DT
+    // Residual slip after easing off must not earn credit at tiny stick offsets.
+    const cleanSlide = slide && amount * 0.63 >= 0.17 && abs(p.slip) >= 0.17
+    if (cleanSlide && !this.slideHitsWall) this.slideTime += DT * amount
     this.slideCooldown = max(0, this.slideCooldown - DT)
-    const turning = dir === input && !!dir
     if (this.last && this.last.grade !== 'MISS') chase(p, this.bot.s - p.s)
     const targetSpeed =
       46 * speed +
       3.1 * draft(this.bot.s - p.s, p.s) -
-      (w * (4.5 + strength * 2.75 + (turning ? 0 : 4.5))) / grip -
-      (slide ? (inBend > 0.5 && !turning ? 5.5 : 1.25) : 0) +
+      (w * (4.5 + strength * 2.75 + 4.5 * (1 - inward))) / grip -
+      (slide ? (inBend > 0.5 ? mix(5.5, 1.25, inward) : 1.25) : 0) +
       (this.nitro > 0 ? 23 : p.pad > 0 ? 18 : this.boost > 0 ? 15 : 0)
     const correction = targetSpeed - p.speed
     const responseRate = correction > 0 ? 3.8 * acceleration : 3.8
@@ -313,8 +319,8 @@ export class Race {
     p.s += p.speed * DT
     while (this.turn && p.s >= this.turn.start) {
       const turn = this.turn
-      if (slide && input === turn.dir && abs(p.slip) >= 0.17) {
-        this.aligned += max(0, min(p.s, turn.end) - max(initialS, turn.start))
+      if (cleanSlide && input * turn.dir > 0) {
+        this.aligned += amount * max(0, min(p.s, turn.end) - max(initialS, turn.start))
       }
       if (p.s < turn.end) break
       this.scoreTurn()

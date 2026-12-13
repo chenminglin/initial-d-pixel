@@ -424,6 +424,7 @@ nav {
   flex-direction: column;
   align-items: flex-end;
 }
+#steering,
 #control button {
   display: flex;
   align-items: center;
@@ -445,8 +446,72 @@ nav {
     0 8px #061227,
     inset 0 -6px #1c355a;
 }
-#directions #left {
-  margin-right: 12px;
+/* The input handler reads this same center-to-stop distance in CSS pixels. */
+#steering {
+  --steer: 0;
+  --steering-travel: 76px;
+  width: calc(2 * var(--steering-travel) + 48px);
+  max-width: none;
+  position: relative;
+  cursor: grab;
+}
+@media (max-width: 499px) {
+  #steering { --steering-travel: 60px; }
+}
+@media (max-width: 410px) {
+  #steering { --steering-travel: 52px; }
+}
+@media (max-width: 359px) {
+  #steering { --steering-travel: 40px; }
+}
+#steering:focus-visible {
+  outline: 2px solid #ffda3b;
+  outline-offset: 5px;
+}
+#steering.held { cursor: grabbing; }
+#steering > span {
+  position: absolute;
+  pointer-events: none;
+}
+.steering-rail {
+  width: calc(2 * var(--steering-travel));
+  height: 16px;
+  background:
+    linear-gradient(#6084b8, #6084b8) center / 100% 4px no-repeat,
+    repeating-linear-gradient(to right, #486b99 0 2px, transparent 2px 12.5%);
+  border-right: 2px solid #486b99;
+}
+.steering-rail::before,
+.steering-rail::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: calc(100% + 6px);
+  border: 8px solid transparent;
+  border-right: 10px solid #d9edff;
+}
+.steering-rail::after {
+  left: calc(100% + 8px);
+  right: auto;
+  transform: rotate(180deg);
+}
+.steering-thumb {
+  width: 36px;
+  height: 68%;
+  max-height: 44px;
+  transform: translateX(calc(var(--steer) * var(--steering-travel)));
+  background: #d6e9ff;
+  box-shadow: 0 -3px white, 0 3px #7497c7, 3px 0 #94b9ec, -3px 0 #94b9ec, 0 6px #040c1d;
+}
+.steering-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 26% 10px;
+  background: repeating-linear-gradient(to right, #24416d 0 4px, transparent 4px 6px);
+}
+#steering.held .steering-thumb {
+  background: #ffda3b;
+  box-shadow: 0 -3px #fff7ac, 0 3px #df8914, 3px 0 #ffb324, -3px 0 #ffb324, 0 6px #040c1d;
 }
 #control #drift {
   width: 29vw;

@@ -115,7 +115,7 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
           mapBottom: box.top + box.height * (0.213 + 35 / canvas.height),
           player: bounds('#driver-player'),
           opponent: bounds('#driver-rival'),
-          controlTop: Math.min(...['#left', '#right', '#nitro', '#drift'].map((s) => bounds(s).top)),
+          controlTop: Math.min(...['#steering', '#nitro', '#drift'].map((s) => bounds(s).top)),
         }
       })
       assert.ok(opponent.top - mapBottom >= 5, `minimap is clear at ${width}×${height}`)

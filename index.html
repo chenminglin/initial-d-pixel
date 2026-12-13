@@ -14,7 +14,7 @@
     <h1><img src="./art/logo.png" alt="秋名山之战"><img src="./art/sub.png" alt="AKINA DOWNHILL"></h1>
     <div class="actions">
       <button class="primary" id="start" disabled><i class="play"></i><span>准备中</span><i class="arrows"></i></button>
-      <p class="tip">左右转向 <b></b> 漂移集氮 <b></b> 出弯喷射</p>
+      <p class="tip">摇杆转向 <b></b> 漂移集氮 <b></b> 出弯喷射</p>
       <div id="best"></div>
     </div>
   </section>
@@ -86,12 +86,15 @@
     <div id="signal" role="status"></div><div id="combo"></div>
     <div id="control">
       <div id="directions">
-        <button data-input id="left" aria-label="向左转向">◀</button>
-        <button data-input id="right" aria-label="向右转向">▶</button>
+        <div id="steering" role="slider" tabindex="0" aria-label="左右转向，向两侧推得越远，转弯越急"
+             aria-orientation="horizontal" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+          <span class="steering-rail" aria-hidden="true"></span>
+          <span class="steering-thumb" aria-hidden="true"></span>
+        </div>
       </div>
       <div id="pedals">
         <button data-input id="nitro" aria-label="氮气加速"><i></i><span id="charge">氮气 0%</span></button>
-        <button data-input id="drift" aria-label="按住方向和漂移，松开可小喷">漂移</button>
+        <button data-input id="drift" aria-label="转向时按住漂移，松开可小喷">漂移</button>
       </div>
     </div>
   </section>
@@ -99,8 +102,8 @@
     <div class="panel" style="--subtitle:url(./art/sub.png)">
       <h2 id="heading"></h2>
       <div id="rules" hidden>
-        <p>自动加速。点「向下 / 向上」切换视角，左右键始终对应屏幕左右。</p>
-        <p><b>01</b> 车速够就能漂移，直道或弯道都可以。按住方向，同时按住漂移键。</p>
+        <p>自动加速。左右推摇杆，推得越远转弯越急，松手回正。点「向下 / 向上」切换视角。</p>
+        <p><b>01</b> 车速够就能漂移，直道或弯道都可以。转向时按住漂移键。</p>
         <p><b>02</b> 漂得稳、没碰墙，松手就有小喷并充氮。弯道评分看漂过的距离，不看按键时间。</p>
         <p><b>03</b> 金色加速，蓝色集氮，粉色跳台。分岔前选好车道。</p>
         <p><b>04</b> 电脑用 A / D 或方向键转向，空格漂移，X 喷氮，V 切视角。</p>

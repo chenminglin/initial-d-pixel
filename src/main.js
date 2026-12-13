@@ -318,13 +318,13 @@ const clearInputs = bindInputs($('control'), (input) => {
     race.cancelDrift()
     return
   }
+  if (input.drift && !race.down) race.press()
+  if (!input.drift && race.down) race.release()
   if (mode === 'playing') {
-    if (input.drift && !race.down) race.press()
-    if (!input.drift && race.down) race.release()
     if (input.spray) race.spray()
     hud()
   }
-})
+}, active)
 window.addEventListener('keydown', (e) => {
   if (mode === 'garage') return
   if (e.code === 'Space') {
