@@ -6,7 +6,7 @@ Maximilian Feix / plinkfx v0.3.0
 https://github.com/maximilianfeix/plinkfx
 The downloaded CC0 sound definitions were rendered using the upstream CLI:
 race-light (countdown), countdown-go (race start), tire-screech (drift entry),
-car-crash take 2 (wall contact), boost (mini-boost and nitro).
+car-crash take 2 (wall contact), boost (drift mini-boost).
 Only the rendered audio is bundled; the plinkfx engine is not shipped.
 
 Kenney / Interface Sounds
@@ -15,4 +15,4 @@ Audio/confirmation_001.ogg (track pickup).
 Downloaded from the CC0 Sounds mirror at cc0-sounds.exi.software.
 
 All clips were trimmed, faded, and encoded as mono MP3 for this game.
-Engine, background music, and sound fallbacks are synthesized in the game.
+Engine, background music, the nitro pressure burst, and sound fallbacks are synthesized in the game.

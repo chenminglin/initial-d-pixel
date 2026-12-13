@@ -127,7 +127,7 @@ export class Sound {
     this.stopAudition()
     this.voice = engineVoice(vehicleId, parts)
     this.driveAudio = new EngineAudioDrive(vehicleId, parts?.gears)
-    this.jet = this.hit = this.skidding = false
+    this.nitroOn = this.miniOn = this.hit = this.skidding = false
     this.applyVoice()
   }
   motorAt(state, now) {
@@ -236,10 +236,11 @@ export class Sound {
       drifting: r.drifting,
       nitro: r.nitro > 0,
     }, now)
-    const boost = r.boost > 0 || r.nitro > 0
+    const nitro = r.nitro > 0, mini = r.boost > 0
     const hit = r.impact > 0.5
     const drifting = r.drifting && !hit
-    if (boost && !this.jet && !this.clip('turbo', r.nitro > 0 ? 0.37 : 0.22, r.nitro > 0 ? 1 : 1.16)) {
+    if (nitro && !this.nitroOn) this.clip('nitro', 0.285)
+    if (!nitro && mini && !this.miniOn && !this.clip('turbo', 0.22, 1.16)) {
       this.tone(96, 0.42, 0.11, 'triangle', 0, 760)
     }
     if (hit && !this.hit && !this.clip('impact', 0.36)) this.tone(150, 0.22, 0.12, 'sawtooth', 0, 34)
@@ -249,9 +250,10 @@ export class Sound {
     }
     this.skidding = drifting
     this.hit = hit
-    this.jet = boost
+    this.nitroOn = nitro
+    this.miniOn = mini
     this.air.gain.setTargetAtTime(
-      (boost ? 0.059 : 0) + r.player.speed * 0.00025 + (this.hit ? 0.09 : 0),
+      (nitro ? 0.040 : mini ? 0.059 : 0) + r.player.speed * 0.00025 + (this.hit ? 0.09 : 0),
       now,
       0.046,
     )
