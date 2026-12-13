@@ -3,6 +3,44 @@ import { rivalVehicleFor } from './vehicles.js'
 const byId = (id) => document.getElementById(id)
 const pad = (n) => (n < 10 ? '0' : '') + n
 const portraitPath = (id) => './art/drivers/' + id + '.png'
+const svgNS = 'http://www.w3.org/2000/svg'
+
+function courseIcon(course) {
+  const width = 152, height = 64, padding = 7
+  const points = []
+  // A rigid 90° rotation makes the long mountain descent legible on the card.
+  // No mirroring or independent X/Y scaling, so the corner shapes stay intact.
+  function sample(s) {
+    const { x, y } = course.road(s)
+    points.push([-y, x])
+  }
+  for (let s = 0; s < course.finish; s += 10) sample(s)
+  sample(course.finish)
+  const xs = points.map(([x]) => x), ys = points.map(([, y]) => y)
+  const left = Math.min(...xs), right = Math.max(...xs)
+  const top = Math.min(...ys), bottom = Math.max(...ys)
+  const scale = Math.min((width - 2 * padding) / (right - left || 1), (height - 2 * padding) / (bottom - top || 1))
+  const coords = points.map(([x, y]) => [
+    Math.round((width / 2 + (x - (left + right) / 2) * scale) * 10) / 10,
+    Math.round((height / 2 + (y - (top + bottom) / 2) * scale) * 10) / 10,
+  ])
+  const svg = document.createElementNS(svgNS, 'svg')
+  svg.classList.add('garage-course-outline')
+  svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height)
+  svg.setAttribute('aria-hidden', 'true')
+  const add = (tag, attrs) => {
+    const element = document.createElementNS(svgNS, tag)
+    for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, String(value))
+    svg.appendChild(element)
+  }
+  const path = coords.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join('')
+  add('path', { class: 'course-edge', d: path })
+  add('path', { class: 'course-line', d: path })
+  const [startX, startY] = coords[0], [endX, endY] = coords[coords.length - 1]
+  add('circle', { class: 'course-start', cx: startX, cy: startY, r: 3.3 })
+  add('rect', { class: 'course-end', x: endX - 3, y: endY - 3, width: 6, height: 6, rx: 1 })
+  return svg
+}
 
 export class Garage {
   constructor({ vehicles, initialId, initialRivalId, courses = [], initialCourseId, preview, onSelect, onStart, onBack }) {
@@ -29,7 +67,7 @@ export class Garage {
       const detail = document.createElement('small')
       const turns = Array.isArray(course.bends) ? course.bends.length : course.bends
       detail.textContent = (course.finish / 1000).toFixed(2) + ' km · ' + turns + '弯'
-      button.append(label, detail)
+      button.append(courseIcon(course), label, detail)
       button.addEventListener('click', () => this.selectCourse(course.id))
       this.courseList.appendChild(button)
       return button

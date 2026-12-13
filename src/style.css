@@ -1022,17 +1022,17 @@ nav {
 #garage [data-course] { --route: #73e7fc; }
 #garage [data-course='akagi'] { --route: #ff9c78; }
 #garage [data-course='myogi'] { --route: #85edb5; }
-#garage [data-course]::before {
-  content: '';
+#garage .garage-course-outline {
   display: block;
   width: 80%;
   margin: 0 auto 14px;
   height: clamp(40px, 10vh, 92px);
-  background: linear-gradient(var(--route), #193357);
-  clip-path: polygon(0 100%, 22% 36%, 32% 55%, 51% 0, 70% 60%, 78% 42%, 100% 100%);
 }
-#garage [data-course='akagi']::before { clip-path: polygon(0 100%, 30% 15%, 55% 56%, 66% 34%, 100% 100%); }
-#garage [data-course='myogi']::before { clip-path: polygon(0 100%, 15% 28%, 28% 65%, 43% 0, 51% 50%, 65% 12%, 76% 70%, 87% 24%, 100% 100%); }
+#garage .garage-course-outline path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#garage .course-edge { stroke: #06142d; stroke-width: 7; }
+#garage .course-line { stroke: var(--route); stroke-width: 3.6; }
+#garage .course-start { fill: var(--route); stroke: #06142d; stroke-width: 1.6; }
+#garage .course-end { fill: #f5fbff; stroke: #06142d; stroke-width: 1.6; }
 #garage [data-course] small { color: var(--route); font-family: monospace; }
 #garage #garage-course-info {
   margin: 16px 0 0;
@@ -1045,12 +1045,12 @@ nav {
   #garage .garage-modes button { padding: 14px 6px 18px; }
   #garage .garage-grid { height: clamp(48px, 10vh, 92px); margin-bottom: 9px; }
   #garage [data-course] { padding: clamp(14px, 3.5vh, 32px) 6px; text-align: left; }
-  #garage [data-course]::before { float: left; width: 32%; height: 52px; margin: 0 8% 0 5%; }
+  #garage .garage-course-outline { float: left; width: 37%; height: 52px; margin: 0 4% 0 4%; }
 }
 @media (max-height: 419px) {
   #garage [data-garage-step='mode'], #garage [data-garage-step='course'] { padding: 0 0 8px; }
   #garage #garage-course-info { margin-top: 8px; font-size: 12px; }
-  #garage .garage-grid, #garage [data-course]::before { margin-bottom: 6px; }
+  #garage .garage-grid, #garage .garage-course-outline { margin-bottom: 6px; }
 }
 #garage .garage-match {
   display: grid;
