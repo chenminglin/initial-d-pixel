@@ -4,11 +4,12 @@ const byId = id => document.getElementById(id)
 const metrics = { speed: '极速', acceleration: '加速', grip: '抓地', drift: '漂移' }
 
 export class TuningGarage {
-  constructor({ preview, audition, stopAudition, onSave }) {
+  constructor({ preview, audition, stopAudition, onSave, ownsEquipment = () => false }) {
     this.preview = preview
     this.audition = audition
     this.stopAudition = stopAudition
     this.onSave = onSave
+    this.ownsEquipment = ownsEquipment
     this.parts = byId('tune-parts')
     this.status = byId('tune-status')
     this.listen = byId('tune-listen')
@@ -83,8 +84,17 @@ export class TuningGarage {
       hint.id = select.id + '-hint'
       select.dataset.tuneSlot = slot.id
       select.setAttribute('aria-describedby', hint.id)
-      for (const option of slot.options) select.add(new Option(option.label, option.id))
+      for (const option of slot.options) {
+        const locked = option.equipment && !this.ownsEquipment(option.equipment)
+        const choice = new Option(locked ? option.label + '（商店未购）' : option.label, option.id)
+        choice.disabled = !!locked
+        select.add(choice)
+      }
       select.addEventListener('change', () => {
+        if (select.selectedOptions[0]?.disabled) {
+          select.value = this.draft[slot.id]
+          return
+        }
         this.draft[slot.id] = select.value
         this.update()
       })

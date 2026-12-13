@@ -1,3 +1,5 @@
+import { EQUIPMENT } from './garage-economy.js'
+
 // Stable save IDs; descriptions and tab labels can change without migrating saves.
 const stock = description => ({ id: 'stock', label: '原厂', description })
 const catalog = [
@@ -53,6 +55,9 @@ const catalog = [
 function buildSlots(exclusive) {
   return Object.freeze(catalog.map(([id, label, group, choices]) => {
     const options = choices.filter(part => exclusive || (part.id !== 'special' && part.id !== 'livery'))
+    for (const item of EQUIPMENT.filter(item => item.slot === id)) {
+      options.push({ id: item.option, label: item.name, description: item.description, equipment: item.id })
+    }
     return Object.freeze({ id, label, group, options: Object.freeze(options.map(Object.freeze)) })
   }))
 }
@@ -81,14 +86,17 @@ const effects = {
   gears: {
     short: { speed: -0.5, acceleration: 7.5 },
     long: { speed: 1.3, acceleration: -8 },
+    mountain: { speed: -0.8, acceleration: 4.5 },
   },
   tires: {
     grip: { grip: 3, drift: -4 },
     drift: { grip: -2, drift: 6 },
+    touring: { grip: 1.8, drift: 1.4, acceleration: -1.5 },
   },
   chassis: {
     grip: { grip: 1.8, drift: -3 },
     drift: { grip: -1.5, drift: 4 },
+    balanced: { grip: 1.3, drift: 2, speed: -1 },
   },
 }
 

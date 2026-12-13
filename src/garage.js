@@ -44,7 +44,7 @@ function courseIcon(course) {
 
 export class Garage {
   constructor({ vehicles, initialId, initialRivalId, courses = [], initialCourseId, preview, onSelect, onStart, onBack,
-    workshop, getTune }) {
+    workshop, getTune, equipmentShop }) {
     this.vehicles = vehicles
     this.preview = preview
     this.onSelect = onSelect
@@ -52,6 +52,9 @@ export class Garage {
     this.onBack = onBack
     this.workshop = workshop
     this.getTune = getTune
+    this.equipmentShop = equipmentShop
+    this.shopButton = byId('garage-shop')
+    this.shopButton?.addEventListener('click', () => this.openShop())
     this.root = byId('garage')
     this.roster = byId('garage-roster')
     this.panels = [...this.root.querySelectorAll('[data-garage-step]')]
@@ -204,7 +207,10 @@ export class Garage {
   }
   previous() {
     if (this.root.hidden) return
-    if (this.step === 'tuning') this.returnFromTune()
+    if (this.step === 'shop') {
+      this.showStep(this.shopFrom || 'mode')
+      this.shopButton?.focus()
+    } else if (this.step === 'tuning') this.returnFromTune()
     else if (this.step === 'mode') this.onBack()
     else this.showStep(this.step === 'drivers' && this.courses.length ? 'course' : 'mode')
   }
@@ -221,11 +227,12 @@ export class Garage {
       else indicator.removeAttribute('aria-current')
     }
     const drivers = step === 'drivers'
-    this.next.hidden = drivers || step === 'tuning'
+    this.next.hidden = drivers || step === 'tuning' || step === 'shop'
+    if (this.shopButton) this.shopButton.hidden = !this.equipmentShop || (step !== 'mode' && !drivers)
     this.confirm.hidden = !drivers
     this.back.setAttribute('aria-label', step === 'mode' ? '返回' : '返回上一步')
     this.root.scrollTop = 0
-    const target = step === 'tuning' ? this.back : step === 'mode' ? this.modes[this.mode]
+    const target = step === 'shop' ? byId('shop-appearance') : step === 'tuning' ? this.back : step === 'mode' ? this.modes[this.mode]
       : step === 'course' ? this.courseButtons.find(button => button.dataset.course === this.courseId)
       : this.buttons[this.selection]
     const focus = target || this.back
@@ -235,6 +242,12 @@ export class Garage {
     this.lastDraw = 0
     this.draw()
     if (!this.reducedMotion.matches) this.frame = requestAnimationFrame(this.animate)
+  }
+  openShop() {
+    if (this.root.hidden || !this.equipmentShop || (this.step !== 'mode' && this.step !== 'drivers')) return
+    this.shopFrom = this.step
+    this.equipmentShop.open()
+    this.showStep('shop')
   }
   openTune() {
     if (this.root.hidden || this.step !== 'drivers' || !this.workshop || !this.match) return
@@ -335,7 +348,7 @@ export class Garage {
       event.preventDefault()
       event.stopPropagation()
       if (!event.repeat) this.previous()
-    } else if (this.step === 'tuning' && key !== 'Tab') {
+    } else if ((this.step === 'tuning' || this.step === 'shop') && key !== 'Tab') {
       // Let native part selectors keep their keyboard behavior.
       event.stopPropagation()
     } else if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End') {

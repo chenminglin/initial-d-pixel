@@ -252,9 +252,8 @@
   white-space: nowrap;
   color: #f3f9ff;
 }
-#game[data-race-mode='duel'] #report p:nth-of-type(2) b,
-#game[data-race-mode='group'] #report p:first-of-type b { color: var(--start); }
-#report p:last-child b { color: var(--ice); }
+#report p.race-highlight b { color: var(--start); }
+#report p.race-record b { color: var(--ice); }
 #game:is([data-mode='paused'], [data-mode='finish']) #continue {
   width: 100%;
   max-width: none;
@@ -328,4 +327,13 @@
   }
   #driver-standings .driver-caption span { font-size: 8px; line-height: 9px; }
   #driver-standings .driver-caption b { font-size: 9px; line-height: 10px; }
+}
+
+#report p.shop-reward { color: #fff0be; }
+#report p.shop-reward b { color: var(--start); }
+#report p.shop-unlocks {
+  color: var(--ice);
+  text-align: left;
+  line-height: 1.4;
+  padding: 4px 0;
 }

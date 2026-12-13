@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./src/arcade-race.css">
   <link rel="stylesheet" href="./src/arcade-tuning.css">
   <link rel="stylesheet" href="./src/arcade-audio.css">
+  <link rel="stylesheet" href="./src/arcade-shop.css">
 </head>
 <body>
 <main id="game" data-mode="home">
@@ -118,6 +119,18 @@
         <p class="garage-instruction" id="garage-group-tip" hidden>选好自己的车，每场从其余车手中随机抽取 3 位。</p>
         <div class="garage-roster" id="garage-roster" role="group" aria-label="全部可选车辆"></div>
       </div>
+      <section id="equipment-shop" data-garage-step="shop" aria-labelledby="shop-title" hidden>
+        <div class="shop-head">
+          <h2 id="shop-title">装备商店</h2>
+          <div class="shop-balance">车库积分 <b id="shop-credits">0</b> CR</div>
+        </div>
+        <div class="shop-categories" role="group" aria-label="装备类别">
+          <button type="button" id="shop-appearance" aria-pressed="true" aria-controls="shop-list">外观</button>
+          <button type="button" id="shop-performance" aria-pressed="false" aria-controls="shop-list">性能</button>
+        </div>
+        <div id="shop-list" role="region" aria-label="装备目录" tabindex="0"></div>
+        <p id="shop-message" role="status"></p>
+      </section>
       <section id="tune-shop" data-garage-step="tuning" aria-label="我方车辆改装" hidden>
         <div class="tune-summary">
           <div class="tune-car">
@@ -148,6 +161,7 @@
       </section>
       <footer class="garage-footer">
         <div class="garage-hint"><span>左右键</span> 切换选项 <i></i> <span>Enter</span> 确认</div>
+        <button type="button" id="garage-shop" aria-controls="equipment-shop">装备商店</button>
         <button type="button" id="garage-tune">改装我的车</button>
         <button type="button" id="garage-next" class="garage-start">下一步 <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
         <button type="button" id="garage-start" class="garage-start" hidden>开始对战 <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>

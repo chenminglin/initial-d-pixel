@@ -10,6 +10,7 @@ import { mountAudioMixer } from './audio-mixer-ui.js'
 import { Platform } from './platform.js'
 import { Garage } from './garage.js'
 import { TuningGarage } from './tuning-garage.js'
+import { EquipmentShop } from './equipment-shop.js'
 import { tuneVehicle } from './tuning.js'
 import { TuneStore } from './tune-storage.js'
 import { DriverHUD } from './driver-hud.js'
@@ -199,11 +200,16 @@ function pause() {
   setMode('paused')
 }
 function finish() {
+  if (mode !== 'playing') return
   stop()
   clearInputs()
   const { win, delta, rank, place } = race.report()
   const group = selectedRaceMode === 'group'
   const { id: courseId, name: courseName, bends } = race.course
+  const { reward, newUnlocks } = tunes.settle({
+    finish: race.finish, place, mode: selectedRaceMode, difficulty: race.difficulty,
+    course: courseId, perfect: race.perfect, hits: race.hits,
+  })
   sound.finish(win)
   const tuned = activeTune.performanceModified
   const scoreKey = tuned ? courseId + '.tuned' : courseId
@@ -233,13 +239,28 @@ function finish() {
     ['最高连击', race.longest + ' ×'],
     [recordLabel, format(platform.bestFor(scoreKey))],
   ]
-  for (const [label, value] of rows) {
+  for (const [i, [label, value]] of rows.entries()) {
     const p = document.createElement('p'),
       b = document.createElement('b')
     p.textContent = label
+    if (i === (group ? 0 : 1)) p.className = 'race-highlight'
+    if (i === rows.length - 1) p.className = 'race-record'
     b.textContent = value
     p.appendChild(b)
     report.appendChild(p)
+  }
+  const rewards = document.createElement('p')
+  rewards.className = 'shop-reward'
+  rewards.textContent = '比赛奖励'
+  const amount = document.createElement('b')
+  amount.textContent = '+' + reward + ' CR'
+  rewards.appendChild(amount)
+  report.insertBefore(rewards, report.children[1] || null)
+  if (newUnlocks.length) {
+    const unlock = document.createElement('p')
+    unlock.className = 'shop-unlocks'
+    unlock.textContent = '商店上新：' + newUnlocks.map(item => item.name).join('、')
+    report.insertBefore(unlock, rewards.nextSibling)
   }
   driverHud.results(win, group ? place : 0)
   setMode('finish')
@@ -502,6 +523,7 @@ async function boot() {
       preview: (id, angle, visual) => world.previewVehicle(id, angle, visual),
       audition: (vehicle, parts) => sound.audition(vehicle.id, parts),
       stopAudition: () => sound.stopAudition(),
+      ownsEquipment: id => tunes.progress.owned.includes(id),
       onSave: async (id, tune) => {
         const saved = await Promise.race([tunes.save(id, tune), new Promise(resolve => setTimeout(() => resolve(false), 700))])
         if (garage.step === 'tuning' && garage.match?.player === id && workshop.pending === tune) garage.returnFromTune()
@@ -517,6 +539,7 @@ async function boot() {
       preview: (id, angle, player) => world.previewVehicle(id, angle,
         player ? tuneVehicle(vehicleById(id), tunes.get(id)).visual : undefined),
       workshop,
+      equipmentShop: new EquipmentShop({ getProgress: () => tunes.progress, onBuy: id => tunes.buy(id) }),
       getTune: id => tunes.get(id),
       onSelect: () => {},
       onStart: start,

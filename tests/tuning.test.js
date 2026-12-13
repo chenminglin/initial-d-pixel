@@ -125,3 +125,19 @@ test('clean full-course drifting remains viable with short gearing on all cars a
     }
   }
 })
+
+test('the mountain shop equipment makes a distinct setup without exceeding race physics limits', () => {
+  for (const car of VEHICLES) {
+    const gear = tuneVehicle(car, { gears: 'mountain' })
+    const tire = tuneVehicle(car, { tires: 'touring' })
+    const suspension = tuneVehicle(car, { chassis: 'balanced' })
+    assert.ok(gear.physics.acceleration > car.physics.acceleration && gear.physics.speed < car.physics.speed)
+    assert.ok(tire.physics.grip > car.physics.grip && tire.physics.acceleration < car.physics.acceleration)
+    assert.ok(suspension.physics.drift > car.physics.drift && suspension.physics.speed < car.physics.speed)
+    const full = tuneVehicle(car, { engine: 'sport', tires: 'touring', chassis: 'balanced', gears: 'mountain', exhaust: 'deep', body: 'ducktail', wheels: 'ice', paint: 'jade', tip: 'titanium' })
+    assert.deepEqual(new Race(full.physics).physics, full.physics)
+    assert.deepEqual(full.visual, { body: 'ducktail', wheels: 'ice', paint: 'jade', tip: 'titanium' })
+    assert.equal(full.sound.exhaust, 'deep')
+    assert.equal(tuneVehicle(car, { exhaust: 'deep' }).performanceModified, false)
+  }
+})

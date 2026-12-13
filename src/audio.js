@@ -14,6 +14,7 @@ const exhausts = {
   stock: { base: 0, cutoff: 1, bite: 0 },
   street: { base: -5, cutoff: 0.76, bite: 0.15 },
   race: { base: -2, cutoff: 1.65, bite: 0.23 },
+  deep: { base: -7, cutoff: 0.60, bite: 0.20 },
 }
 export function engineVoice(vehicleId, parts = {}) {
   const engine = engines[vehicleId] || stockVoice

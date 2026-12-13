@@ -17,11 +17,12 @@ const profiles = {
   gc8: [0x3154a8, 0x20356b, 2, 134],
   ea11r: [0xc74442, 0x8e262b, 18, 119],
 }
-const paints = { midnight: 0x304879, ivory: 0xffecd0, crimson: 0xd52b48 }
+const paints = { midnight: 0x304879, ivory: 0xffecd0, crimson: 0xd52b48, jade: 0x19936f }
 const alloys = {
   graphite: [0x747b87, 0x424954, 0xd5ddeb],
   silver: [0xe1ebfc, 0x9caebe, 0xffffff],
   bronze: [0xd88846, 0xaa5722, 0xffdc86],
+  ice: [0xa4d9ef, 0x5182a3, 0xeeffff],
 }
 // RGB to little-endian RGBA with the generator's blue-channel lift.
 function tint(rgb, k = 1, lift = 0) {
@@ -54,7 +55,8 @@ function customize(pixels, id, { paint, body, tip }, track) {
   const w = 152, data = new Uint32Array(w * 62 * 46)
   const at = (x, y, z) => (46 * y + z) * w + x + 8
   const wing = body === 'wing' || (special && id === 'fd3s')
-  const replace = wing && ['fd3s', 'r32', 'gc8', 'evo3', 'sw20'].includes(id)
+  const ducktail = body === 'ducktail'
+  const replace = (wing || ducktail) && ['fd3s', 'r32', 'gc8', 'evo3', 'sw20'].includes(id)
   for (let y = 0; y < 62; y++)
     for (let z = 0; z < 46; z++)
       for (let x = rear; x <= nose; x++) {
@@ -108,6 +110,27 @@ function customize(pixels, id, { paint, body, tip }, track) {
   } else if (special) {
     for (let z = 20; z <= 30; z++)
       box(rear + 3 - Math.floor((z - 20) * .8), 6, z, 8, 50, 1, z > 28 ? dark : pigment)
+  }
+  if (ducktail) {
+    let deck = 18
+    for (let z = 18; z < 29; z++)
+      if (data[at(rear + 16, 31, z)]) deck = z
+    for (let y = 35 - span; y < 27 + span; y++) {
+      const sweep = Math.floor(Math.abs(y - 30.5) / 8)
+      for (let h = 0; h < 5; h++)
+        box(rear + 10 + sweep - h, y, deck - 1 + h, 7, 1, 1, h === 4 ? edge : pigment)
+    }
+  }
+  if (tip === 'titanium') {
+    const y = 31 + span - 10
+    for (let j = -5; j <= 5; j++)
+      for (let h = -5; h <= 5; h++) {
+        const d = j * j + h * h
+        if (d <= 25) {
+          box(rear - 4, y + j, 7 + h, 6, 1, 1, h > 1 ? 0x5c749d : 0x4a3165)
+          box(rear - 5, y + j, 7 + h, 1, 1, 1, d < 13 ? 0x080d19 : h > 0 ? 0x9adfff : 0x6558a7)
+        }
+      }
   }
   if (tip === 'dual') {
     for (const y of [31 - span + 11, 31 + span - 12])

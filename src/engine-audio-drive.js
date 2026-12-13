@@ -19,7 +19,7 @@ export class EngineAudioDrive {
     const [idle, ceiling, ratio] = profiles.get(vehicleId) || [850, 7600, 1]
     this.idle = idle
     this.ceiling = ceiling
-    const gearingScale = gearing === 'short' ? 0.9 : gearing === 'long' ? 1.1 : 1
+    const gearingScale = gearing === 'short' ? 0.9 : gearing === 'long' ? 1.1 : gearing === 'mountain' ? 0.95 : 1
     this.limits = shiftSpeeds.map(s => s * ratio * gearingScale)
   }
 
