@@ -82,6 +82,11 @@ export class Garage {
         this.setMatch(this.match.player, this.match.rival ?? this.duelRival, mode)
       })
     }
+    this.difficulty = 'normal'
+    this.difficultyButtons = [...this.root.querySelectorAll('[data-difficulty]')]
+    for (const button of this.difficultyButtons) {
+      button.addEventListener('click', () => this.selectDifficulty(button.dataset.difficulty))
+    }
     this.slots = { player: byId('garage-slot-player'), rival: byId('garage-slot-rival') }
     for (const [side, slot] of Object.entries(this.slots)) {
       slot.addEventListener('click', () => {
@@ -140,7 +145,7 @@ export class Garage {
     })
     this.confirm.addEventListener('click', () => {
       if (this.root.hidden || this.step !== 'drivers' || !this.match || this.confirm.disabled) return
-      this.onStart(this.match.player, this.match.rival, this.mode, this.courseId)
+      this.onStart(this.match.player, this.match.rival, this.mode, this.courseId, this.difficulty)
     })
     this.next.addEventListener('click', () => {
       if (this.root.hidden || (this.step !== 'mode' && this.step !== 'course')) return
@@ -150,6 +155,15 @@ export class Garage {
     this.back.addEventListener('click', () => this.previous())
     this.root.addEventListener('keydown', (event) => this.keydown(event))
     this.setMatch(initialId, initialRivalId, 'duel', initialCourseId)
+  }
+  selectDifficulty(id) {
+    const choice = this.difficultyButtons.find(button => button.dataset.difficulty === id)
+    if (!choice) return
+    this.difficulty = id
+    for (const button of this.difficultyButtons) {
+      button.setAttribute('aria-pressed', String(button === choice))
+    }
+    byId('garage-difficulty-info').textContent = choice.dataset.detail
   }
   selectCourse(id) {
     const course = this.courses.find(c => c.id === id) || this.courses[0]
@@ -327,7 +341,8 @@ export class Garage {
     } else if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End') {
       event.preventDefault()
       event.stopPropagation()
-      const cards = this.step === 'mode' ? Object.values(this.modes)
+      const cards = this.step === 'mode'
+        ? (event.target.closest('#garage-difficulty') ? this.difficultyButtons : Object.values(this.modes))
         : this.step === 'course' ? this.courseButtons : this.buttons
       if (!cards.length) return
       const current = cards.findIndex(card => card.getAttribute('aria-pressed') === 'true')

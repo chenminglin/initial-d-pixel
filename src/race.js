@@ -41,11 +41,20 @@ function pickups(car, features, smoothBoost = false) {
 // FD3S is the original pace. Compress differences for a competitive field;
 // the profile is fixed at the grid and never depends on the player's progress.
 const rivalBase = vehicleById('fd3s').physics
-function rivalProfile(input) {
+const opponentPace = Object.freeze({
+  easy: Object.freeze({ cruise: 0.90, acceleration: 0.86, brakingZone: 1.15, cornerLoss: 1.18, variation: 1.33 }),
+  normal: Object.freeze({ cruise: 1, acceleration: 1, brakingZone: 1, cornerLoss: 1, variation: 1 }),
+  hard: Object.freeze({ cruise: 1.035, acceleration: 1.04, brakingZone: 0.93, cornerLoss: 0.78, variation: 0.48 }),
+})
+export function raceDifficulty(value) {
+  return value === 'easy' || value === 'hard' ? value : 'normal'
+}
+function rivalProfile(input, pace) {
   const spec = vehiclePhysics(input, rivalBase)
   return Object.freeze({
-    cruise: 49.5 * mix(1, spec.speed / rivalBase.speed, 0.48),
-    acceleration: mix(1, spec.acceleration / rivalBase.acceleration, 0.8),
+    pace,
+    cruise: 49.5 * mix(1, spec.speed / rivalBase.speed, 0.48) * pace.cruise,
+    acceleration: mix(1, spec.acceleration / rivalBase.acceleration, 0.8) * pace.acceleration,
     grip: mix(1, spec.grip / rivalBase.grip, 0.85),
     drift: mix(1, spec.drift / rivalBase.drift, 0.8),
   })
@@ -60,13 +69,13 @@ function rivalPlan(s, profile, bends) {
   const b = bends.find((turn) => s >= turn.start - 78 && s < turn.end + 26)
   if (!b) return { limit: profile.cruise, line: 1.28, slip: 0 }
   const sharp = abs(b.angle)
-  const late = sin((b.index + 1) * 2.17)
-  const look = 35 + sharp * 7 + late * 4
+  const late = sin((b.index + 1) * 2.17) * profile.pace.variation
+  const look = (35 + sharp * 7 + late * 4) * profile.pace.brakingZone
   const apex = 0.50 + late * 0.06
   const u = (s - b.start) / b.length
   const braking = smooth((s - b.start + look) / (look + b.length * 0.26))
   const exit = smooth((1.08 - u) / (1.08 - apex))
-  const cornerLimit = profile.cruise - (2.9 + sharp * 2.42 + late * 0.55) * braking * exit / profile.grip
+  const cornerLimit = profile.cruise - (2.9 + sharp * 2.42 + late * 0.55) * braking * exit / profile.grip * profile.pace.cornerLoss
   const turnPhase = smooth((u + 0.15) / (apex + 0.15)) * smooth((1.20 - u) / (1.20 - apex))
   const approach = smooth((s - b.start + 69) / 54) * smooth((0.26 - u) / 0.32)
   const unwind = smooth((u - apex) / (1.1 - apex)) * smooth((1.26 - u) / 0.44)
@@ -205,10 +214,11 @@ function vehiclePhysics(input, fallback = BASE_PHYSICS) {
 }
 
 export class Race {
-  constructor(physics, rivalPhysics, course = DEFAULT_COURSE) {
+  constructor(physics, rivalPhysics, course = DEFAULT_COURSE, difficulty = 'normal') {
     this.course = course
+    this.difficulty = raceDifficulty(difficulty)
     const opponents = Array.isArray(rivalPhysics) && rivalPhysics.length === 3 ? rivalPhysics : [rivalPhysics]
-    this.rivalProfiles = Array.from(opponents, rivalProfile)
+    this.rivalProfiles = opponents.map(input => rivalProfile(input, opponentPace[this.difficulty]))
     this.rivalProfile = this.rivalProfiles[0]
     this.physics = vehiclePhysics(physics)
     this.player = { ...opponent(course.grid), lane: -2.85 }

@@ -1,6 +1,6 @@
 import { images, clamp } from './draw.js'
 import { grid } from './night.js'
-import { Race, DT, format } from './race.js'
+import { Race, DT, format, raceDifficulty } from './race.js'
 import { COURSES, DEFAULT_COURSE, courseById } from './course.js'
 import { rewards } from './scenery.js'
 import { bindInputs } from './input.js'
@@ -40,6 +40,7 @@ let garage,
   selectedRival = rivalVehicleFor(DEFAULT_VEHICLE.id),
   selectedCourse = DEFAULT_COURSE,
   selectedRaceMode = 'duel',
+  selectedDifficulty = 'normal',
   activeTune,
   raceVehicles = [],
   markers = [],
@@ -136,13 +137,14 @@ function leaveGarage() {
   setMode(garageReturn)
   $(garageReturn === 'finish' ? 'change-car' : 'start').focus()
 }
-function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMode, courseId = selectedCourse.id) {
+function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMode, courseId = selectedCourse.id, difficulty = selectedDifficulty) {
   if (!ready) return
   const chosen = vehicleById(vehicleId)
   if (chosen) selectedVehicle = chosen
   selectedCourse = courseById(courseId) || selectedCourse
   selectedRaceMode = raceMode === 'group' ? 'group' : 'duel'
   const group = selectedRaceMode === 'group'
+  selectedDifficulty = raceDifficulty(difficulty)
   selectedRival = rivalVehicleFor(selectedVehicle.id, group ? selectedRival.id : rivalId)
   const opponents = group ? randomRivals(selectedVehicle.id) : [selectedRival]
   activeTune = tuneVehicle(selectedVehicle, tunes.get(selectedVehicle.id))
@@ -156,10 +158,11 @@ function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMod
   game.dataset.vehicle = selectedVehicle.id
   game.dataset.tuning = activeTune.performanceModified ? 'modified' : 'stock'
   game.dataset.course = selectedCourse.id
+  game.dataset.difficulty = selectedDifficulty
   game.dataset.raceMode = selectedRaceMode
   game.dataset.rivalVehicle = group ? '' : selectedRival.id
   game.dataset.rivalVehicles = opponents.map((vehicle) => vehicle.id).join(',')
-  race = new Race(activeTune.physics, group ? opponents.map((vehicle) => vehicle.physics) : selectedRival.physics, selectedCourse)
+  race = new Race(activeTune.physics, group ? opponents.map((vehicle) => vehicle.physics) : selectedRival.physics, selectedCourse, selectedDifficulty)
   for (const marker of markers.slice(1)) marker.remove()
   markers = [$('rival')]
   for (let i = 1; i < opponents.length; i++) {

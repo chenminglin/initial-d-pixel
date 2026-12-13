@@ -61,6 +61,15 @@
             <strong>四车赛</strong><small>随机抽取 3 位电脑对手</small>
           </button>
         </div>
+        <div id="garage-difficulty" class="garage-difficulty" role="group" aria-labelledby="garage-difficulty-label">
+          <h3 id="garage-difficulty-label">对手难度</h3>
+          <div class="garage-difficulty-options">
+            <button type="button" data-difficulty="easy" data-detail="对手更早刹车，减速更多，出弯提速更慢。" aria-pressed="false">简单</button>
+            <button type="button" data-difficulty="normal" data-detail="保留原来的比赛节奏。" aria-pressed="true">标准</button>
+            <button type="button" data-difficulty="hard" data-detail="对手刹车更晚，过弯更稳，出弯更快。" aria-pressed="false">困难</button>
+          </div>
+          <p id="garage-difficulty-info" aria-live="polite">保留原来的比赛节奏。</p>
+        </div>
       </div>
       <div data-garage-step="course" hidden>
         <div id="garage-courses" role="group" aria-label="选择赛道">
