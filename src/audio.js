@@ -1,7 +1,9 @@
 import { SampleBank } from './sfx.js'
+import { audioGain, audioLevels } from './audio-levels.js'
+import { EngineAudioDrive } from './engine-audio-drive.js'
 
 // Gesture-unlocked Web Audio; retain the original music and reactive engine.
-const stockVoice = { base: 40, pull: 1.85, ripple: 2, wobble: 2, cutoff: 380, bite: 0, overtone: 2, wave: 'sawtooth' }
+const stockVoice = { base: 40, pull: 1.85, ripple: 2, wobble: 2, cutoff: 380, bite: 0.075, overtone: 2, wave: 'sawtooth' }
 const engines = {
   ae86: stockVoice,
   fd3s: { ...stockVoice, base: 53, pull: 1.98, ripple: 1.15, wobble: 0.8, cutoff: 510, bite: 0.24, overtone: 2.5, wave: 'triangle' },
@@ -30,6 +32,8 @@ export class Sound {
     this.live = false
     this.step = 0
     this.voice = stockVoice
+    this.driveAudio = new EngineAudioDrive()
+    this.levels = audioLevels()
   }
   start() {
     clearTimeout(this.ending)
@@ -40,14 +44,16 @@ export class Sound {
       if (!Audio) return
       if (!this.ctx) {
         const c = (this.ctx = new Audio())
-        this.samples = new SampleBank(c)
-        const channel = (g) => {
+        const channel = (g, dest = c.destination) => {
           const gain = c.createGain()
           gain.gain.value = g
-          gain.connect(c.destination)
+          gain.connect(dest)
           return gain
         }
-        this.motor = channel(0.025)
+        this.effectsBus = channel(audioGain(this.levels.effects))
+        this.musicBus = channel(audioGain(this.levels.music))
+        this.samples = new SampleBank(c, this.effectsBus)
+        this.motor = channel(0.025, this.effectsBus)
         this.engine = c.createOscillator()
         this.engine.type = 'sawtooth'
         this.engine.frequency.value = 42
@@ -65,8 +71,8 @@ export class Sound {
         filter.connect(this.motor)
         this.engine.start()
         this.harmonic.start()
-        this.air = channel(0)
-        this.skid = channel(0)
+        this.air = channel(0, this.effectsBus)
+        this.skid = channel(0, this.effectsBus)
         const buffer = c.createBuffer(1, c.sampleRate, c.sampleRate)
         const wave = buffer.getChannelData(0)
         for (let i = 0; i < wave.length; i++) wave[i] = Math.random() * 2 - 1
@@ -102,6 +108,14 @@ export class Sound {
     }
     else if (active) this.start()
   }
+  setLevels(levels) {
+    this.levels = audioLevels(levels)
+    if (!this.ctx || !this.effectsBus || !this.musicBus) return
+    for (const [key, bus] of [['effects', this.effectsBus], ['music', this.musicBus]]) {
+      bus.gain.cancelScheduledValues(this.ctx.currentTime)
+      bus.gain.setTargetAtTime(audioGain(this.levels[key]), this.ctx.currentTime, 0.025)
+    }
+  }
   applyVoice() {
     if (!this.ctx || !this.engineFilter || !this.harmonicGain) return
     const now = this.ctx.currentTime
@@ -112,20 +126,30 @@ export class Sound {
   configure(vehicleId, parts) {
     this.stopAudition()
     this.voice = engineVoice(vehicleId, parts)
+    this.driveAudio = new EngineAudioDrive(vehicleId, parts?.gears)
     this.jet = this.hit = this.skidding = false
     this.applyVoice()
   }
-  motorAt(speed, now) {
+  motorAt(state, now) {
+    const { rpm, load, shift } = this.driveAudio.update(state)
     const voice = this.voice
-    const frequency = voice.base + speed * voice.pull + (speed % 15) * voice.ripple + Math.sin(now * 18) * voice.wobble
-    this.engine.frequency.setTargetAtTime(frequency, now, 0.07)
-    this.harmonic.frequency.setTargetAtTime(frequency * voice.overtone, now, 0.07)
+    const rise = Math.max(0, rpm - 900) / 6800
+    const wobble = Math.sin(now * 20) * voice.wobble * (0.8 - 0.55 * rise)
+    const frequency = voice.base + rise * 71 * voice.pull + wobble + voice.ripple * load * rise
+    this.engine.frequency.setTargetAtTime(frequency, now, shift > 0.08 ? 0.021 : 0.046)
+    this.harmonic.frequency.setTargetAtTime(frequency * voice.overtone, now, 0.040)
+    const throttle = rise * (0.32 + 0.68 * load)
+    this.engineFilter.frequency.setTargetAtTime(voice.cutoff * (1 + 1.13 * throttle), now, 0.04)
+    this.harmonicGain.gain.setTargetAtTime(voice.bite * (0.68 + 0.72 * throttle), now, 0.05)
+    return (0.041 + throttle * 0.024) * (1 - 0.58 * shift)
   }
   audition(vehicleId, parts) {
     this.stopAudition()
     if (this.muted) return false
     this.savedVoice = this.voice
+    this.savedDriveAudio = this.driveAudio
     this.voice = engineVoice(vehicleId, parts)
+    this.driveAudio = new EngineAudioDrive(vehicleId, parts?.gears)
     this.start()
     if (!this.ctx || !this.live) {
       this.stopAudition()
@@ -140,8 +164,8 @@ export class Sound {
       }
       const speed = t < 0.43 ? 0 : Math.min(49, (t - 0.43) * 25) * (t > 2.55 ? (3.2 - t) / 0.65 : 1)
       const now = this.ctx.currentTime
-      this.motorAt(speed, now)
-      this.motor.gain.setTargetAtTime(0.042, now, 0.035)
+      const power = this.motorAt({ speed, time: t }, now)
+      this.motor.gain.setTargetAtTime(power, now, 0.028)
       this.skid.gain.setTargetAtTime(0, now, 0.025)
       this.air.gain.setTargetAtTime(0, now, 0.025)
       this.auditionFrame = requestAnimationFrame(play)
@@ -154,7 +178,8 @@ export class Sound {
     this.auditionFrame = 0
     if (!this.savedVoice) return
     this.voice = this.savedVoice
-    this.savedVoice = null
+    this.driveAudio = this.savedDriveAudio
+    this.savedVoice = this.savedDriveAudio = null
     this.applyVoice()
     this.stop()
   }
@@ -171,7 +196,7 @@ export class Sound {
       this.tone(kind === 'jump' ? 340 : 660, 0.35, 0.06, 'triangle', 0, 1180)
     }
   }
-  tone(f, len = 0.1, volume = 0.055, type = 'square', delay = 0, end = 0) {
+  tone(f, len = 0.1, volume = 0.055, type = 'square', delay = 0, end = 0, bus = 'effects') {
     if (!this.live || !this.ctx) return
     const c = this.ctx,
       t = c.currentTime + delay
@@ -183,7 +208,8 @@ export class Sound {
     g.gain.setValueAtTime(volume, t)
     g.gain.exponentialRampToValueAtTime(0.0001, t + len)
     o.connect(g)
-    g.connect(c.destination)
+    g.connect((bus === 'music' ? this.musicBus : this.effectsBus) || c.destination)
+    o.onended = () => { o.disconnect(); g.disconnect() }
     o.start(t)
     o.stop(t + len)
   }
@@ -204,7 +230,12 @@ export class Sound {
   update(r, playing) {
     if (!this.live || !this.ctx) return
     const now = this.ctx.currentTime
-    this.motorAt(r.player.speed, now)
+    const power = this.motorAt({
+      speed: r.player.speed,
+      time: r.time,
+      drifting: r.drifting,
+      nitro: r.nitro > 0,
+    }, now)
     const boost = r.boost > 0 || r.nitro > 0
     const hit = r.impact > 0.5
     const drifting = r.drifting && !hit
@@ -224,19 +255,19 @@ export class Sound {
       now,
       0.046,
     )
-    this.motor.gain.setTargetAtTime(playing ? 0.042 : 0.019, now, 0.04)
+    this.motor.gain.setTargetAtTime(playing ? power : 0.019, now, 0.024)
     this.skid.gain.setTargetAtTime(drifting ? 0.15 : 0, now, 0.04)
-    if (!playing || now < this.next) return
+    if (!playing || this.levels.music === 0 || now < this.next) return
     const i = this.step++ % 128,
       k = i % 16
     this.next = Math.max(now, this.next) + 60 / 158 / 4
     const key = [0, -4, -7, -2, 0, 3, -4, -2][i >> 4],
       bass = 110 * Math.pow(2, key / 12)
-    if (k % 4 === 0) this.tone(156, 0.18, 0.12, 'sine', 0, 33)
-    if (k % 2) this.tone(bass, 0.22, 0.052, 'triangle')
-    if (k % 4 === 2 || k === 13) this.tone(4900, 0.042, 0.009, 'square', 0, 990)
+    if (k % 4 === 0) this.tone(156, 0.18, 0.12, 'sine', 0, 33, 'music')
+    if (k % 2) this.tone(bass, 0.22, 0.052, 'triangle', 0, 0, 'music')
+    if (k % 4 === 2 || k === 13) this.tone(4900, 0.042, 0.009, 'square', 0, 990, 'music')
     const melody = [0, 7, 12, 15, 12, 7, 10, 7, 0, 3, 7, 15, 19, 15, 12, 7]
     if (k % 2 === 0 || k === 7 || k === 13)
-      this.tone(2 * bass * Math.pow(2, melody[(k + (i >> 6) * 3) % 16] / 12), 0.24, 0.021, 'square')
+      this.tone(2 * bass * Math.pow(2, melody[(k + (i >> 6) * 3) % 16] / 12), 0.24, 0.021, 'square', 0, 0, 'music')
   }
 }

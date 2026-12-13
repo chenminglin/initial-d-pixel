@@ -3,8 +3,9 @@ import { samples } from './sfx-clips.js'
 // Decode bundled clips after the first audio gesture. No runtime requests and
 // a missing/unsupported sample never prevents the built-in synth from playing.
 export class SampleBank {
-  constructor(context) {
+  constructor(context, destination = context.destination) {
     this.context = context
+    this.destination = destination
     this.buffers = new Map()
     this.active = new Set()
     for (const [id, encoded] of Object.entries(samples)) {
@@ -26,7 +27,7 @@ export class SampleBank {
     source.playbackRate.value = rate
     gain.gain.value = volume
     source.connect(gain)
-    gain.connect(c.destination)
+    gain.connect(this.destination)
     this.active.add(source)
     source.onended = () => {
       this.active.delete(source)

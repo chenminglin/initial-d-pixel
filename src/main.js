@@ -6,6 +6,7 @@ import { rewards } from './scenery.js'
 import { bindInputs } from './input.js'
 import { World } from './world.js'
 import { Sound } from './audio.js'
+import { mountAudioMixer } from './audio-mixer-ui.js'
 import { Platform } from './platform.js'
 import { Garage } from './garage.js'
 import { TuningGarage } from './tuning-garage.js'
@@ -60,8 +61,23 @@ function recordText() {
   text('best', isFinite(best) ? selectedCourse.name + '纪录  ' + format(best) : '')
 }
 const courseIds = COURSES.map(course => course.id)
+let mixSaveTimer
+const mixer = mountAudioMixer({
+  initial: tunes.audio,
+  onOpen: () => pause(),
+  onChange: (value) => {
+    tunes.setAudio(value)
+    sound.setLevels(tunes.audio)
+    clearTimeout(mixSaveTimer)
+    mixSaveTimer = setTimeout(() => { mixSaveTimer = undefined; tunes.persist() }, 140)
+  },
+})
 const storedSettings = platform.init(courseIds.concat(courseIds.map(id => id + '.tuned')))
-  .then(() => tunes.load(platform)).then(recordText)
+  .then(() => tunes.load(platform)).then(() => {
+    mixer.setValues(tunes.audio)
+    sound.setLevels(tunes.audio)
+    recordText()
+  })
 function resize() {
   if (!art) return
   const ratio = game.clientWidth / game.clientHeight
@@ -449,6 +465,11 @@ window.addEventListener('blur', () => {
   sound.stopAudition()
 })
 function hide() {
+  if (mixSaveTimer !== undefined) {
+    clearTimeout(mixSaveTimer)
+    mixSaveTimer = undefined
+    tunes.persist()
+  }
   pause()
   sound.stopAudition()
   stop()

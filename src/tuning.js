@@ -94,7 +94,7 @@ const effects = {
 
 export function tuneVehicle(vehicle, raw) {
   const tune = normalizeTune(vehicle.id, raw)
-  const { paint, wheels, body, tip, engine, exhaust } = tune
+  const { paint, wheels, body, tip, engine, exhaust, gears } = tune
   const delta = { speed: 0, acceleration: 0, grip: 0, drift: 0 }
   let performanceModified = false
   for (const [slot, choices] of Object.entries(effects)) {
@@ -109,5 +109,5 @@ export function tuneVehicle(vehicle, raw) {
     for (const stat of Object.keys(delta)) physics[stat] *= 1 + delta[stat] / 100
     Object.freeze(physics)
   }
-  return { tune, physics, visual: { paint, wheels, body, tip }, sound: { engine, exhaust }, performanceModified }
+  return { tune, physics, visual: { paint, wheels, body, tip }, sound: { engine, exhaust, gears }, performanceModified }
 }

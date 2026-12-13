@@ -2,6 +2,7 @@
 // browser IndexedDB is isolated to this site's origin and degrades to session use.
 import { normalizeTune } from './tuning.js'
 import { vehicleById } from './vehicles.js'
+import { audioLevels } from './audio-levels.js'
 
 const key = 'akina.tunes.v1'
 const databaseName = 'akina-workshop'
@@ -40,6 +41,8 @@ export class TuneStore {
     this.cars = new Map()
     this.written = new Set()
     this.pending = Promise.resolve()
+    this.audio = audioLevels()
+    this.audioChanged = false
   }
 
   async load(platform) {
@@ -55,6 +58,7 @@ export class TuneStore {
         this.db = await openDatabase()
         if (this.db) stored = await databaseRead(this.db)
       }
+      if (stored?.version === 1 && !this.audioChanged) this.audio = audioLevels(stored.audio)
       if (stored?.version === 1 && stored.cars && typeof stored.cars === 'object') {
         for (const [id, value] of Object.entries(stored.cars)) {
           if (vehicleById(id) && !this.written.has(id)) this.cars.set(id, normalizeTune(id, value))
@@ -73,10 +77,19 @@ export class TuneStore {
     if (!vehicleById(id)) return Promise.resolve(false)
     this.cars.set(id, normalizeTune(id, parts))
     this.written.add(id)
+    return this.persist()
+  }
+
+  setAudio(value) {
+    this.audio = audioLevels(value)
+    this.audioChanged = true
+  }
+
+  persist() {
     const write = async () => {
       const cars = {}
       this.cars.forEach((profile, vehicleId) => { cars[vehicleId] = profile })
-      const value = { version: 1, cars }
+      const value = { version: 1, cars, audio: this.audio }
       try {
         if (this.sdk?.setStorage) {
           const result = await this.sdk.setStorage({ key, data: JSON.stringify(value) })

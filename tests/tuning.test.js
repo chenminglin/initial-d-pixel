@@ -59,7 +59,7 @@ test('stock identity and record class survive every cosmetic and sound-only part
       assert.equal(setup.physics, car.physics)
       assert.equal(setup.performanceModified, false)
       assert.deepEqual(setup.visual, visual)
-      assert.deepEqual(setup.sound, { engine: 'stock', exhaust })
+      assert.deepEqual(setup.sound, { engine: 'stock', exhaust, gears: 'stock' })
       assert.deepEqual(new Race(setup.physics).physics, car.physics)
     }
   }
@@ -76,6 +76,7 @@ test('all 648 car and performance combinations stay inside Race bounds without c
             const setup = tuneVehicle(vehicle, raw)
             assert.equal(setup.performanceModified, Object.values(raw).some(v => v !== 'stock'))
             assert.equal(setup.sound.engine, engine)
+            assert.equal(setup.sound.gears, gears)
             assert.ok(Object.values(setup.physics).every(v => v > 0.8 && v < 1.25))
             assert.deepEqual(new Race(setup.physics).physics, setup.physics)
             assert.deepEqual(tuneVehicle(vehicle, setup.tune).physics, setup.physics)

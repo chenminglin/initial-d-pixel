@@ -27,7 +27,7 @@ test('countdown, boosts, slides and hits play once at their existing triggers', 
     live: true,
     ctx: { currentTime: 0.1 },
     next: 8,
-    motorAt() {},
+    motorAt() { return 0.05 },
     motor: channel(), air: channel(), skid: channel(),
     samples: { play(...args) { calls.push(args); return true } },
   })
