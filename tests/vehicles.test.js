@@ -5,8 +5,8 @@ import { readFile } from 'node:fs/promises'
 import { VEHICLES, DEFAULT_VEHICLE, vehicleById } from '../src/vehicles.js'
 import { Race, DT, bends } from '../src/race.js'
 
-test('six canon models have different, well-formed stack sprites and arcade profiles', async () => {
-  const ids = ['ae86', 'fc3s', 'fd3s', 'r32', 's13', 'eg6']
+test('twelve canon models have different, well-formed stack sprites and arcade profiles', async () => {
+  const ids = ['ae86', 'fc3s', 'fd3s', 'r32', 's13', 'eg6', 'sileighty', 'evo3', 'sw20', 'ap1', 'gc8', 'ea11r']
   assert.deepEqual(VEHICLES.map((car) => car.id), ids)
   assert.equal(DEFAULT_VEHICLE, vehicleById('ae86'))
   assert.deepEqual(DEFAULT_VEHICLE.physics, new Race().physics)
@@ -27,7 +27,7 @@ test('six canon models have different, well-formed stack sprites and arcade prof
   assert.equal(profiles.size, ids.length)
 })
 
-test('the six real roster profiles can all finish and win a clean run', () => {
+test('the twelve real roster profiles can all finish and win a clean run', () => {
   const times = new Set()
   for (const car of VEHICLES) {
     const race = new Race(car.physics)

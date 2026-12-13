@@ -1,5 +1,6 @@
 const byId = (id) => document.getElementById(id)
 const pad = (n) => (n < 10 ? '0' : '') + n
+const PAGE_SIZE = 6
 
 export class Garage {
   constructor({ vehicles, initialId, preview, onSelect, onStart, onBack }) {
@@ -46,6 +47,27 @@ export class Garage {
       this.roster.appendChild(button)
       return button
     })
+    this.pages = byId('garage-pages')
+    const pageCount = Math.ceil(vehicles.length / PAGE_SIZE)
+    this.pages.hidden = pageCount < 2
+    this.pageButtons = Array.from({ length: pageCount }, (_, page) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'garage-page'
+      button.setAttribute('aria-controls', 'garage-roster')
+      const first = page * PAGE_SIZE
+      const end = Math.min(first + PAGE_SIZE, vehicles.length)
+      button.textContent = page === 0 ? '经典阵容' : page === 1 ? '新增车型' : '第 ' + (page + 1) + ' 组'
+      const range = document.createElement('small')
+      range.textContent = pad(first + 1) + '–' + pad(end)
+      button.appendChild(range)
+      button.addEventListener('click', () => {
+        // Stay focused on the filter; arrows can still move across all cars.
+        if (Math.floor(this.selection / PAGE_SIZE) !== page) this.select(vehicles[first].id)
+      })
+      this.pages.appendChild(button)
+      return button
+    })
     this.confirm.addEventListener('click', () => {
       const vehicle = this.vehicles[this.selection]
       if (vehicle && !this.root.hidden) this.onStart(vehicle.id)
@@ -79,6 +101,8 @@ export class Garage {
     }
     this.selection = index
     const vehicle = this.vehicles[index]
+    const page = Math.floor(index / PAGE_SIZE)
+    this.pageButtons.forEach((button, i) => button.setAttribute('aria-pressed', i === page ? 'true' : 'false'))
     this.root.style.setProperty('--garage-accent', vehicle.accent || '#ffcb2b')
     this.fields.index.textContent = pad(index + 1) + ' / ' + pad(this.vehicles.length)
     for (const name of ['team', 'name', 'driver', 'drive', 'desc']) {
@@ -90,6 +114,7 @@ export class Garage {
       stat.querySelector('b').textContent = value.toFixed(1)
     }
     this.buttons.forEach((button, n) => {
+      button.hidden = Math.floor(n / PAGE_SIZE) !== page
       button.setAttribute('aria-pressed', n === index ? 'true' : 'false')
       button.tabIndex = n === index ? 0 : -1
     })

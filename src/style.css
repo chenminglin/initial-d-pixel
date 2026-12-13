@@ -1021,6 +1021,34 @@ nav {
   right: 0;
   background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 2px), #0c1935 calc(20% - 2px) 20%);
 }
+#garage .garage-pages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 10px;
+}
+#garage .garage-pages[hidden], #garage .garage-car[hidden] { display: none; }
+#garage .garage-page {
+  display: flex;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  background: #101f39;
+  color: #d5e3f9;
+  border: 1px solid #38537d;
+  font-size: 13px;
+  font-weight: 750;
+}
+#garage .garage-page small { color: #a9bdd9; font: 11px monospace; }
+#garage .garage-page[aria-pressed="true"] {
+  background: #253751;
+  border-color: #ffd045;
+  color: #ffe47b;
+}
+#garage .garage-page:focus-visible { outline: 2px solid #f5f8ff; outline-offset: 2px; }
 #garage .garage-roster {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

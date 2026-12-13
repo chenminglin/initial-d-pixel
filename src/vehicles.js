@@ -1,4 +1,4 @@
-// First Stage roster. Ratings compare our arcade tuning, not dyno figures.
+// Initial D roster. Ratings compare our arcade tuning, not dyno figures.
 const models = [
   ['ae86', 'Toyota Sprinter Trueno GT-APEX', '藤原拓海', '秋名', 'FR', '#eae7e2',
     '黑白熊猫配色，轻巧灵活。直线不占优，但容易把车稳在弯心。',
@@ -7,10 +7,10 @@ const models = [
     '白色转子跑车，入弯稳定，动力与转向反应最均衡。',
     1.037, 1.045, 1.090, 1.045],
   ['fd3s', 'Mazda ɛ̃fini RX-7 Type R', '高桥启介', 'RedSuns', 'FR', '#ffc94a',
-    '黄色车身与尾翼；出弯提速更猛，也更考验松手时机。',
+    '黄色车身与尾翼；出弯提速更猛，甩尾时需要更细的方向控制。',
     1.055, 1.105, 1.015, 0.96],
   ['r32', 'Nissan Skyline GT-R V·spec II', '中里毅', 'NightKids', '4WD', '#c7c8d7',
-    '枪灰车身、四圆尾灯。四驱抓地强，适合走线冲刺，漂移窗口较窄。',
+    '枪灰车身、四圆尾灯。四驱抓地强，适合走线冲刺，漂移反应比较沉。',
     1.024, 1.115, 1.18, 0.92],
   ['s13', "Nissan Silvia K's", '池谷浩一郎', 'SpeedStars', 'FR', '#78caa6',
     '绿灰双色车身。直道偏慢，但漂移容易控制，适合熟悉弯道。',
@@ -18,6 +18,24 @@ const models = [
   ['eg6', 'Honda Civic SiR II', '庄司慎吾', 'NightKids', 'FF', '#f07e6d',
     '短小的红色掀背车，指向灵敏；前驱更适合利用抓地过弯。',
     0.994, 1.028, 1.119, 0.945],
+  ['sileighty', 'Nissan SilEighty RPS13', '佐藤真子／沙雪', 'Impact Blue', 'FR', '#7885f2',
+    '蓝紫色混合车身。入弯和回正都容易预判，松开漂移键的时机也更宽容。',
+    1.012, 1.04, 1.048, 1.092, 'SIL80'],
+  ['evo3', 'Mitsubishi Lancer GSR Evolution III', '须藤京一', 'Emperor', '4WD', '#a2a6b4',
+    '炭灰色四驱房车，起步与再加速很强；漂移容错小，适合走干净的出弯线。',
+    1.039, 1.119, 1.075, 0.936, 'EVO III'],
+  ['sw20', 'Toyota MR2 G-Limited SW20', '小柏凯', '日光', 'MR', '#8987df',
+    '蓝紫色中置引擎跑车，入弯反应敏捷；漂移时机偏紧，需要更早计划松手。',
+    1.016, 1.07, 1.14, 0.933, 'SW20'],
+  ['ap1', 'Honda S2000 AP1', '城岛俊也', 'Purple Shadow', 'FR', '#628bd9',
+    '深蓝色敞篷跑车，过弯节奏流畅，漂移判定宽松；不靠起步爆发。',
+    1.021, 1.03, 1.024, 1.12, 'AP1'],
+  ['gc8', 'Subaru Impreza WRX STI Type R Version V', '藤原文太', '秋名', '4WD', '#628de7',
+    '蓝色四驱双门车。高速转向稳，连续弯更能保住速度，直线极速则不突出。',
+    1.015, 1.088, 1.19, 0.985, 'GC8'],
+  ['ea11r', 'Suzuki Cappuccino EA11R', '坂本', '埼玉北西联盟', 'FR', '#ed6b70',
+    '红色轻型跑车。直线和起步都偏慢，转向反应灵活，靠连续干净的弯道追时间。',
+    0.985, 0.94, 1.107, 1.08, 'EA11R'],
 ]
 const limits = { speed: [0.985, 1.055], accel: [0.94, 1.12], grip: [0.96, 1.19], drift: [0.92, 1.12] }
 function rating(value, name) {
@@ -25,9 +43,9 @@ function rating(value, name) {
   return Math.round(10 * (1 + 4 * Math.max(0, Math.min(1, (value - min) / (max - min))))) / 10
 }
 export const VEHICLES = Object.freeze(models.map(
-  ([id, name, driver, team, drive, accent, desc, speed, acceleration, grip, drift]) => {
+  ([id, name, driver, team, drive, accent, desc, speed, acceleration, grip, drift, shortName = id.toUpperCase()]) => {
     return Object.freeze({
-      id, name, driver, team, drive, accent, desc,
+      id, name, shortName, driver, team, drive, accent, desc,
       physics: Object.freeze({ speed, acceleration, grip, drift }),
       ratings: Object.freeze({ speed: rating(speed, 'speed'), accel: rating(acceleration, 'accel'), grip: rating(grip, 'grip'), drift: rating(drift, 'drift') }),
     })

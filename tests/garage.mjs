@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 const launchOptions = process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {}
 const browser = await chromium.launch(launchOptions)
 const url = pathToFileURL('dist-minitool/index.html').href
-const ids = ['ae86', 'fc3s', 'fd3s', 'r32', 's13', 'eg6']
+const ids = ['ae86', 'fc3s', 'fd3s', 'r32', 's13', 'eg6', 'sileighty', 'evo3', 'sw20', 'ap1', 'gc8', 'ea11r']
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, offline: true, reducedMotion: 'reduce' })
   const errors = []
@@ -20,10 +20,17 @@ try {
   await page.keyboard.press('Space')
   assert.equal(await mode(), 'garage')
   assert.equal(await selected(), 'ae86')
+  assert.equal(await page.locator('.garage-car:visible').count(), 6)
+  assert.match(await page.locator('.garage-page[aria-pressed="true"]').innerText(), /经典阵容/)
   const fingerprints = new Set()
   const ratings = new Set()
   for (const id of ids) {
     assert.equal(await selected(), id)
+    assert.equal(await page.locator('.garage-car[aria-pressed="true"]:visible').count(), 1)
+    assert.equal(await page.locator('.garage-car:visible').count(), 6)
+    if (id === 'sileighty') {
+      assert.match(await page.locator('.garage-page[aria-pressed="true"]').innerText(), /新增车型/)
+    }
     const png = await page.locator('#garage-preview').evaluate((c) => {
       const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
       if (!pixels.some((v, i) => i % 4 === 3 && v > 0)) throw Error('Blank vehicle sprite')
@@ -37,7 +44,7 @@ try {
   assert.equal(ratings.size, ids.length)
   assert.equal(await selected(), 'ae86')
   await page.keyboard.press('End')
-  assert.equal(await selected(), 'eg6')
+  assert.equal(await selected(), 'ea11r')
   await page.keyboard.press('Escape')
   assert.equal(await mode(), 'home')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'start')
@@ -56,15 +63,17 @@ try {
     mobile.on('pageerror', (error) => failures.push(error.message))
     await mobile.goto(url)
     await mobile.locator('#start:enabled').tap()
-    await mobile.locator('.garage-car[data-vehicle="fd3s"]').tap()
-    assert.equal(await mobile.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle'), 'fd3s')
-    if (viewport.width === 390) await mobile.screenshot({ path: 'checks/garage-phone.png' })
+    await mobile.getByRole('button', { name: /新增车型/ }).tap()
+    await mobile.locator('.garage-car[data-vehicle="ea11r"]').tap()
+    assert.equal(await mobile.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle'), 'ea11r')
+    assert.equal(await mobile.locator('.garage-car:visible').count(), 6)
+    if (viewport.width === 390) await mobile.screenshot({ path: 'checks/garage-expanded-phone.png', fullPage: true })
     await mobile.locator('#garage-start').tap()
-    await mobile.locator('#game[data-mode="count"][data-vehicle="fd3s"]').waitFor()
+    await mobile.locator('#game[data-mode="count"][data-vehicle="ea11r"]').waitFor()
     assert.deepEqual(failures, [])
     await mobile.close()
   }
-  console.log('Garage: six textured previews and stats, keyboard and phone, cancel and confirm, offline')
+  console.log('Garage: twelve distinct previews and ratings, keyboard and phone tabs, cancel and confirm, offline')
 } finally {
   await browser.close()
 }

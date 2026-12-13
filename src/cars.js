@@ -40,11 +40,28 @@ const axles = {
   'vehicle-r32': [-42.5, 41.5, 25],
   'vehicle-s13': [-43.5, 40.5, 22.5],
   'vehicle-eg6': [-37.5, 35.5, 22.5],
+  'vehicle-sileighty': [-42.5, 40.5, 23.5],
+  'vehicle-evo3': [-42.5, 42.5, 24.5],
+  'vehicle-sw20': [-39.5, 38.5, 23.5],
+  'vehicle-ap1': [-41.5, 41.5, 23.5],
+  'vehicle-gc8': [-42.5, 41.5, 24.5],
+  'vehicle-ea11r': [-28.5, 30.5, 18],
 }
+// Only the GC8's wheel instances receive the warm alloy palette. The four
+// snow textures and all of the other cars remain unchanged.
+const goldRims = new Map([
+  [0xff886252, 0xff437188],
+  [0xff57392d, 0xff4f86a6],
+  [0xffaf9386, 0xff72b5cd],
+])
 export class Car {
   constructor(art, name, wheelName = name) {
     this.body = shell(art[name], 136, 62, 46)
     this.wheels = [0, 1, 2, 3].map((i) => shell(art[wheelName + i], 21, 9, 21))
+    if (name === 'vehicle-gc8') {
+      for (const { colors } of this.wheels)
+        for (let i = 0; i < colors.length; i++) colors[i] = goldRims.get(colors[i]) || colors[i]
+    }
     this.axles = axles[name] || [-42.5, 41.5, 23.5]
     this.c = canvas(96, 96)
     this.frame = this.c.createImageData(96, 96)
