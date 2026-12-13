@@ -340,12 +340,14 @@ export class World {
     const vehicles = [player, bot].map((car, i) => ({ car, i, p: pose(car) }))
     if (time - this.lastEmit > 0.029) {
       this.lastEmit = time
-      for (const { car, p } of vehicles) {
+      for (const { car, p, i } of vehicles) {
+        const drifting = i ? car.drifting : abs(car.slip) > 0.2
         for (const side of [-1, 1]) {
           const pos = place(p, -1.42, side * 0.82)
-          if (!car.flight && abs(car.slip) > 0.2) {
-            this.skids.push({ pos, end: place(pos, -car.speed * 0.038), t: time })
-            if (!this.low || side === 1) this.smoke.push({ pos, t: time, side })
+          if (!car.flight && drifting) {
+            const trail = i ? { ...pos, h: p.h - car.slip } : pos
+            this.skids.push({ pos, end: place(trail, -car.speed * 0.038), t: time })
+            if (!this.low || side === 1) this.smoke.push({ pos, t: time, side, rival: !!i })
           }
           if (car.speed > 2)
             this.tail.push({ pos: place(p, -2.14, side * 0.51), z: jumpHeight(car), t: time })
@@ -430,7 +432,7 @@ export class World {
     for (const particle of this.smoke) {
       const a = clamp((time - particle.t) / 0.86),
         [x, y] = screen(particle.pos, a * 0.87)
-      c.globalAlpha = (1 - a) * 0.37
+      c.globalAlpha = (1 - a) * (particle.rival ? 0.47 : 0.37)
       disc(c, '#daeaf9', x + a * particle.side * 5, y, round(zoom * (0.24 + a * 0.78)))
     }
     // Speed streaks leave a clear central corridor for reading the road.

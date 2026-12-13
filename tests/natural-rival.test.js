@@ -46,3 +46,24 @@ test('real track pad boosts the rival progressively instead of instantly changin
   for (let i = 0; i < 24; i++) rival.tick()
   assert.ok(rival.bot.speed > initial + 2)
 })
+
+test('rival shows a sustained slide through hairpins, settles on exit, and grips on shallow turns', () => {
+  const sample = (b) => {
+    const rival = putAt(b.start - 10, 42, -250)
+    const steps = []
+    while (rival.bot.s < b.end + 44) {
+      rival.tick()
+      steps.push({ ...rival.bot })
+      assert.ok(steps.length < 3000)
+    }
+    return steps
+  }
+  const hairpin = bends.find((b) => Math.abs(b.angle) > 2.8)
+  const large = sample(hairpin)
+  assert.ok(large.some((car) => car.drifting && Math.abs(car.slip) > 0.61))
+  assert.ok(large.filter((car) => car.drifting).length > 90)
+  assert.ok(large.filter((car) => car.drifting).every((car) => Math.sign(car.slip) === hairpin.dir))
+  assert.equal(large.at(-1).drifting, false)
+  assert.ok(Math.abs(large.at(-1).slip) < 0.06)
+  assert.ok(sample(bends[0]).every((car) => !car.drifting))
+})

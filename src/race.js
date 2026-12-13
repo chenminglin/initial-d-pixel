@@ -99,10 +99,17 @@ function rivalPlan(s) {
   const turnPhase = smooth((u + 0.15) / (apex + 0.15)) * smooth((1.20 - u) / (1.20 - apex))
   const approach = smooth((s - b.start + 69) / 54) * smooth((0.26 - u) / 0.32)
   const unwind = smooth((u - apex) / (1.1 - apex)) * smooth((1.26 - u) / 0.44)
+  const amount = clamp((sharp - 1.43) / 1.52)
+  // Enter a controlled slide after turn-in, hold through the apex, then steer out.
+  // Separate the body attitude from the speed plan: reading drift is not a speed bonus.
+  const turnIn = 0.028 + late * 0.024
+  const settle = smooth((u - turnIn) / 0.21) * smooth((1.10 - u) / (0.37 + late * 0.045))
+  const angle = sharp >= 1.43 ? 0.46 + amount * 0.29 : 0
+  const slide = angle * settle
   return {
     limit: cornerLimit,
     line: 1.28 + b.dir * (1.33 * turnPhase - 1.08 * approach - 0.94 * unwind),
-    slip: b.dir * turnPhase * (sharp > 1.5 ? 0.35 + late * 0.035 : 0.12),
+    slip: b.dir * (slide + 0.095 * turnPhase * (1 - settle)),
   }
 }
 function rivalTick(bot) {
@@ -123,11 +130,14 @@ function rivalTick(bot) {
   // Steering can change lanes for traffic; the longitudinal driver never reads that traffic.
   const steer = clamp((targetLane - bot.lane) * 3.1, -6.5, 6.5)
   bot.lane += steer * DT * (bot.flight > 0 ? 0.30 : 1)
-  bot.slip = mix(bot.slip, plan.slip, DT * 5)
+  const driftTarget = bot.flight > 0 || bot.speed < 13 ? 0 : plan.slip
+  const setting = abs(driftTarget) > abs(bot.slip)
+  bot.slip = mix(bot.slip, driftTarget, DT * (setting ? 7 : 9))
+  bot.drifting = !bot.flight && abs(bot.slip) > 0.26
   pickups(bot, true)
 }
 function opponent() {
-  return { s: GRID, speed: 0, lane: 2.85, slip: 0, side: 0, flight: 0, pad: 0, cursor: 0, cooldown: 0, braking: false }
+  return { s: GRID, speed: 0, lane: 2.85, slip: 0, side: 0, flight: 0, pad: 0, cursor: 0, cooldown: 0, braking: false, drifting: false }
 }
 function crossing(car, time) {
   return time - (car.s - FINISH) / car.speed

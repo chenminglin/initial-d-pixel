@@ -174,9 +174,10 @@ function hud() {
   text('stage', zone(s).name + ' · ' + Math.min(18, r.index + 1) + '/18')
   text(
     'gap',
-    Math.abs(diff) < 0.2
+    (Math.abs(diff) < 0.2
       ? '并驾齐驱'
-      : (diff > 0 ? '落后 ' : '领先 ') + Math.abs(diff).toFixed(1) + ' m',
+      : (diff > 0 ? '落后 ' : '领先 ') + Math.abs(diff).toFixed(1) + ' m') +
+      (r.bot.drifting ? ' · 对手漂移' : ''),
   )
   text('timer', format(r.time))
   $('fill').style.width = clamp(s / FINISH) * 100 + '%'

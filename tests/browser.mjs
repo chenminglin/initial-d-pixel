@@ -115,6 +115,7 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
             window.dispatchEvent(new KeyboardEvent(pressed ? 'keydown' : 'keyup', { code }))
           for (let i = 0; i < to && el('game').dataset.mode !== 'finish'; i++) {
             window.step()
+            if (el('gap').textContent.includes('对手漂移')) window.sawRivalDrift = true
             if (!control || el('call').hidden || !el('call').classList.contains('now')) continue
             const pressed = el('guide').textContent === '漂移！'
             const dir = el('call').dataset.dir === 'left' ? 'ArrowLeft' : 'ArrowRight'
@@ -146,6 +147,7 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     assert.equal(await mode(), 'finish')
     const win = await page.locator('#report').innerText()
     assert.match(win, /18 \/ 18/)
+    assert.ok(await page.evaluate(() => window.sawRivalDrift), 'rival drift indicator appears in a real race')
     assert.match(win, /^S/)
     if (engine === webkit) assert.ok(await page.evaluate(() => window.stored > 85))
     await shot('win')
