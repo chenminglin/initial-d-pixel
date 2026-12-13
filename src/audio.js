@@ -128,9 +128,10 @@ export class Sound {
     this.voice = engineVoice(vehicleId, parts)
     this.driveAudio = new EngineAudioDrive(vehicleId, parts?.gears)
     this.nitroOn = this.miniOn = this.hit = this.skidding = false
+    this.nitroPulseEnd = 0
     this.applyVoice()
   }
-  motorAt(state, now) {
+  motorAt(state, now, punch = 0) {
     const { rpm, load, shift } = this.driveAudio.update(state)
     const voice = this.voice
     const rise = Math.max(0, rpm - 900) / 6800
@@ -139,9 +140,10 @@ export class Sound {
     this.engine.frequency.setTargetAtTime(frequency, now, shift > 0.08 ? 0.021 : 0.046)
     this.harmonic.frequency.setTargetAtTime(frequency * voice.overtone, now, 0.040)
     const throttle = rise * (0.32 + 0.68 * load)
-    this.engineFilter.frequency.setTargetAtTime(voice.cutoff * (1 + 1.13 * throttle), now, 0.04)
-    this.harmonicGain.gain.setTargetAtTime(voice.bite * (0.68 + 0.72 * throttle), now, 0.05)
-    return (0.041 + throttle * 0.024) * (1 - 0.58 * shift)
+    // Nitro adds weight to the existing motor, not a separate hiss or whistle.
+    this.engineFilter.frequency.setTargetAtTime(voice.cutoff * (1 + 1.13 * throttle) * (1 - 0.12 * punch), now, 0.04)
+    this.harmonicGain.gain.setTargetAtTime(voice.bite * (0.68 + 0.72 * throttle) + 0.072 * punch, now, 0.05)
+    return (0.041 + throttle * 0.024) * (1 - 0.58 * shift) * (1 + 0.48 * punch)
   }
   audition(vehicleId, parts) {
     this.stopAudition()
@@ -230,16 +232,17 @@ export class Sound {
   update(r, playing) {
     if (!this.live || !this.ctx) return
     const now = this.ctx.currentTime
+    const nitro = r.nitro > 0, mini = r.boost > 0
+    if (nitro && !this.nitroOn) this.nitroPulseEnd = now + 0.31
+    const remaining = nitro ? Math.max(0, (this.nitroPulseEnd - now) / 0.31) : 0
     const power = this.motorAt({
       speed: r.player.speed,
       time: r.time,
       drifting: r.drifting,
-      nitro: r.nitro > 0,
-    }, now)
-    const nitro = r.nitro > 0, mini = r.boost > 0
+      nitro,
+    }, now, remaining * remaining)
     const hit = r.impact > 0.5
     const drifting = r.drifting && !hit
-    if (nitro && !this.nitroOn) this.clip('nitro', 0.285)
     if (!nitro && mini && !this.miniOn && !this.clip('turbo', 0.22, 1.16)) {
       this.tone(96, 0.42, 0.11, 'triangle', 0, 760)
     }
@@ -253,7 +256,7 @@ export class Sound {
     this.nitroOn = nitro
     this.miniOn = mini
     this.air.gain.setTargetAtTime(
-      (nitro ? 0.040 : mini ? 0.059 : 0) + r.player.speed * 0.00025 + (this.hit ? 0.09 : 0),
+      (!nitro && mini ? 0.059 : 0) + r.player.speed * 0.00025 + (this.hit ? 0.09 : 0),
       now,
       0.046,
     )

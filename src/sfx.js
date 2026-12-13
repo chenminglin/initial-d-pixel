@@ -1,5 +1,4 @@
 import { samples } from './sfx-clips.js'
-import { makeNitroAir } from './nitro-air.js'
 
 // Decode bundled clips after the first audio gesture. No runtime requests and
 // a missing/unsupported sample never prevents the built-in synth from playing.
@@ -9,10 +8,6 @@ export class SampleBank {
     this.destination = destination
     this.buffers = new Map()
     this.active = new Set()
-    const rate = context.sampleRate
-    const nitro = context.createBuffer(1, Math.round(rate * 0.46), rate)
-    makeNitroAir(nitro.getChannelData(0), rate)
-    this.buffers.set('nitro', nitro)
     for (const [id, encoded] of Object.entries(samples)) {
       try {
         const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0))
