@@ -359,11 +359,19 @@ export class Race {
     this.slideCooldown = max(0, this.slideCooldown - DT)
     const leader = this.bots.length === 1 ? this.bot.s : max(...this.bots.map(car => car.s))
     if (this.last && this.last.grade !== 'MISS') chase(p, leader - p.s, finish)
+    // Reduce corner braking as a clean, aligned slide unwinds. This only
+    // preserves momentum through the turn; it cannot raise straight-line speed.
+    const phase = b ? (p.s - b.start) / b.length : 0
+    const cleanLine = cleanSlide && !this.slideHitsWall && !this.impact
+      ? smooth((inward - 0.25) / 0.50) * smooth((edge - abs(p.lane) - 0.3) / 0.9)
+      : 0
+    const driftRetention = cleanLine * w * inBend * (1.7 + 4.3 * smooth((phase - 0.44) / 0.37))
     const targetSpeed =
       46 * speed +
       3.1 * draft(leader - p.s, p.s, finish) -
       (w * (4.5 + strength * 2.75 + 4.5 * (1 - inward))) / grip -
       (slide ? (inBend > 0.5 ? mix(5.5, 1.25, inward) : 1.25) : 0) +
+      driftRetention +
       (this.nitro > 0 ? 23 : p.pad > 0 ? 18 : this.boost > 0 ? 15 : 0)
     const correction = targetSpeed - p.speed
     const responseRate = correction > 0 ? 3.8 * acceleration : 3.8
