@@ -25,6 +25,6 @@ test('one entry, packaged assets only, external classic JS', async () => {
   assert.match(script, /data:image\/png;base64/)
   assert.ok(files.includes('art/logo.png'))
   assert.equal(files.filter((file) => /^art[\\/]drivers[\\/][^\\/]+\.png$/.test(file)).length, 12)
-  assert.equal(files.filter((file) => /^art[\\/]drivers[\\/]expressions[\\/].+\.png$/.test(file)).length, 36)
+  assert.ok(!files.some((file) => /^art[\\/]drivers[\\/]expressions(?:[\\/]|$)/.test(file)))
   assert.equal(files.filter((file) => /^art[\\/]drivers[\\/]racing[\\/].+\.png$/.test(file)).length, 48)
 })

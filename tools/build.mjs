@@ -1,10 +1,16 @@
 import { build, transform } from 'esbuild'
 import { cp, readdir, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
+import { resolve } from 'node:path'
 const dir = 'dist-minitool'
 const target = ['es2017', 'chrome61']
 await rm(dir, { force: true, recursive: true })
 await mkdir(dir)
-await cp('public', dir, { recursive: true })
+// Current races load the separate driving portraits. Keep the old
+// expressions as source art, but leave them out of the downloadable game.
+await cp('public', dir, {
+  recursive: true,
+  filter: (source) => resolve(source) !== resolve('public/art/drivers/expressions'),
+})
 // These tiny textures require pixel readback. Keep them origin-clean under file://.
 const stacks = {}
 for (const file of await readdir(dir + '/art')) {
