@@ -1,50 +1,9 @@
-import { clamp, mix, sin, cos, PI, min, max, abs, floor } from './draw.js'
-import { GRID, FINISH, bends, sweep, separation, features, splits } from './course.js'
+import { clamp, mix, sin, min, max, abs, floor } from './draw.js'
+import { DEFAULT_COURSE } from './course.js'
 import { vehicleById } from './vehicles.js'
-export { FINISH, bends }
+export { FINISH, bends, road } from './course.js'
 export const DT = 1 / 120
-function ease(t) {
-  t = clamp(t)
-  if (t < 0.2) return (t * t) / 0.32
-  if (t > 0.8) return 1 - ((1 - t) * (1 - t)) / 0.32
-  return (t - 0.1) / 0.8
-}
-// Hermite centre-line sampled by arc length. Keep heading unwrapped across hairpins.
-const samples = []
-let x = 0,
-  y = 0,
-  angle = -PI / 2
-for (let m = -200; m <= FINISH + 200; m++) {
-  let heading = -PI / 2 + sweep(m)
-  for (const turn of bends) heading += turn.angle * ease((m - turn.start) / turn.length)
-  if (samples.length) {
-    x += cos((angle + heading) / 2)
-    y += sin((angle + heading) / 2)
-  }
-  samples.push({ x, y, heading })
-  angle = heading
-}
-export function road(s, offset = 0) {
-  s = clamp(s, -199, FINISH + 199)
-  const i = floor(s),
-    a = samples[i + 200],
-    b = samples[i + 201],
-    t = s - i
-  const h = mix(a.heading, b.heading, t),
-    u = t * (1 - t)
-  return {
-    x:
-      mix(a.x, b.x, t) +
-      u * ((1 - t) * cos(a.heading) - t * cos(b.heading) + (2 * t - 1) * (b.x - a.x)) -
-      sin(h) * offset,
-    y:
-      mix(a.y, b.y, t) +
-      u * ((1 - t) * sin(a.heading) - t * sin(b.heading) + (2 * t - 1) * (b.y - a.y)) +
-      cos(h) * offset,
-    h,
-  }
-}
-function curve(s) {
+function curve(s, bends) {
   for (const b of bends) {
     if (s < b.start - 35) break
     if (s < b.end + 13) return b
@@ -54,18 +13,18 @@ function weight(s, b) {
   return b ? min(clamp((s - b.start + 35) / 42), clamp((b.end + 13 - s) / 20)) : 0
 }
 // Player-only accessibility assist. The rival's pace is independent of the player.
-function draft(gap, s) {
-  return clamp((gap - 4) / 10) * clamp((FINISH - s - 125) / 90)
+function draft(gap, s, finish) {
+  return clamp((gap - 4) / 10) * clamp((finish - s - 125) / 90)
 }
 // Keep the existing player assist; a rival can only boost from a real track pickup.
-function chase(car, gap) {
+function chase(car, gap, finish) {
   car.cooldown = max(0, car.cooldown - DT)
-  if (gap > 22 && !car.cooldown && car.s < FINISH - 245) {
+  if (gap > 22 && !car.cooldown && car.s < finish - 245) {
     car.pad = 1.35
     car.cooldown = 5
   }
 }
-function pickups(car, smoothBoost = false) {
+function pickups(car, features, smoothBoost = false) {
   car.pad = max(0, car.pad - DT)
   car.flight = max(0, car.flight - DT)
   while (car.cursor < features.length && car.s >= features[car.cursor].s) {
@@ -97,7 +56,7 @@ const smooth = (x) => {
 }
 // Plan the next corner from the driver's own track position, independent of the race gap.
 // A small repeatable timing variation lets the driver miss the ideal line at some bends.
-function rivalPlan(s, profile) {
+function rivalPlan(s, profile, bends) {
   const b = bends.find((turn) => s >= turn.start - 78 && s < turn.end + 26)
   if (!b) return { limit: profile.cruise, line: 1.28, slip: 0 }
   const sharp = abs(b.angle)
@@ -124,9 +83,10 @@ function rivalPlan(s, profile) {
     slip: b.dir * (slide + 0.095 * turnPhase * (1 - settle)),
   }
 }
-function rivalTick(bot, profile, forkLane = 0) {
+function rivalTick(bot, profile, course, forkLane = 0) {
+  const { bends, splits, separation, features } = course
   const s = bot.s
-  const plan = rivalPlan(s, profile)
+  const plan = rivalPlan(s, profile, bends)
   const target = plan.limit + (bot.pad > 0 ? 13 : 0)
   const correction = target - bot.speed
   // A small deadband avoids flickering brake lamps while settling onto target speed.
@@ -148,28 +108,28 @@ function rivalTick(bot, profile, forkLane = 0) {
   const setting = abs(driftTarget) > abs(bot.slip)
   bot.slip = mix(bot.slip, driftTarget, DT * (setting ? 7 : 9))
   bot.drifting = !bot.flight && abs(bot.slip) > 0.26
-  pickups(bot, true)
+  pickups(bot, features, true)
 }
-function opponent() {
-  return { s: GRID, speed: 0, lane: 2.85, slip: 0, side: 0, flight: 0, pad: 0, cursor: 0, cooldown: 0, braking: false, drifting: false }
+function opponent(grid) {
+  return { s: grid, speed: 0, lane: 2.85, slip: 0, side: 0, flight: 0, pad: 0, cursor: 0, cooldown: 0, braking: false, drifting: false }
 }
-function crossing(car, time) {
-  return time - (car.s - FINISH) / car.speed
+function crossing(car, time, finish) {
+  return time - (car.s - finish) / car.speed
 }
 // Predict a trailing opponent's finish using the same deterministic simulation.
-function rivalTime(bot, time, profile) {
+function rivalTime(bot, time, profile, course) {
   const car = { ...bot, side: 0 }
   let t = time
-  while (car.s < FINISH) {
-    rivalTick(car, profile)
+  while (car.s < course.finish) {
+    rivalTick(car, profile, course)
     t += DT
   }
-  return crossing(car, t)
+  return crossing(car, t, course.finish)
 }
 
 // Hold lateral order through a pass. Start opening space before the cars
 // overlap, keeping the player's chosen line whenever there is room.
-function spacePack(cars, player) {
+function spacePack(cars, player, separation) {
   const divided = cars.some(car => separation(car.s) > 0)
   for (const branch of divided ? [-1, 1] : [0]) {
     const row = cars.filter(car => !branch || (car.lane < 0 ? -1 : 1) === branch)
@@ -211,22 +171,22 @@ function spacePack(cars, player) {
 
 // A packed fork can fit two cars per branch. Let the outside driver
 // choose the open lane on approach, never move across an existing divider.
-function groupTick(bots, profiles, player) {
+function groupTick(bots, profiles, course, player) {
   const cars = player ? [player, ...bots] : bots.slice()
   const routes = bots.map(bot => {
-    const fork = splits.find(f => bot.s > f.start - 68 && bot.s <= f.start)
+    const fork = course.splits.find(f => bot.s > f.start - 68 && bot.s <= f.start)
     if (!fork) return 0
     const pack = cars.filter(car => abs(car.s - bot.s) < 20)
     if (pack.length <= 2) return fork.fast
     pack.sort((a, b) => (b.lane - a.lane) * fork.fast)
     return pack.indexOf(bot) < 2 ? fork.fast : -fork.fast
   })
-  bots.forEach((bot, i) => rivalTick(bot, profiles[i], routes[i]))
+  bots.forEach((bot, i) => rivalTick(bot, profiles[i], course, routes[i]))
   cars.sort((a, b) => b.s - a.s)
   for (let start = 0; start < cars.length;) {
     let end = start + 1
     while (end < cars.length && cars[end - 1].s - cars[end].s < 8) end++
-    if (end - start > 1) spacePack(cars.slice(start, end), player)
+    if (end - start > 1) spacePack(cars.slice(start, end), player, course.separation)
     start = end
   }
 }
@@ -245,16 +205,17 @@ function vehiclePhysics(input, fallback = BASE_PHYSICS) {
 }
 
 export class Race {
-  constructor(physics, rivalPhysics) {
+  constructor(physics, rivalPhysics, course = DEFAULT_COURSE) {
+    this.course = course
     const opponents = Array.isArray(rivalPhysics) && rivalPhysics.length === 3 ? rivalPhysics : [rivalPhysics]
     this.rivalProfiles = Array.from(opponents, rivalProfile)
     this.rivalProfile = this.rivalProfiles[0]
     this.physics = vehiclePhysics(physics)
-    this.player = { ...opponent(), lane: -2.85 }
+    this.player = { ...opponent(course.grid), lane: -2.85 }
     this.pickup = null
     this.collected = 0
     this.bots = this.rivalProfiles.map((_, i) => {
-      const car = opponent()
+      const car = opponent(course.grid)
       if (i > 0) car.s -= 8
       if (i === 1) car.lane *= -1
       return car
@@ -286,7 +247,7 @@ export class Race {
     this.rivalFinish = 0
   }
   get turn() {
-    return bends[this.index]
+    return this.course.bends[this.index]
   }
   get drifting() {
     return this.down && this.steer !== 0 && this.player.speed > 10 && !this.player.flight
@@ -348,6 +309,7 @@ export class Race {
   // Integrate lateral velocity relative to the road. Turning in counteracts
   // outward slip; steering through a drift progressively tightens the line.
   drive(p, b, w) {
+    const { sweep, separation, finish, features } = this.course
     const initialS = p.s
     const dir = b ? b.dir : 0,
       strength = b ? abs(b.angle) : 0
@@ -396,10 +358,10 @@ export class Race {
     if (cleanSlide && !this.slideHitsWall) this.slideTime += DT * amount
     this.slideCooldown = max(0, this.slideCooldown - DT)
     const leader = this.bots.length === 1 ? this.bot.s : max(...this.bots.map(car => car.s))
-    if (this.last && this.last.grade !== 'MISS') chase(p, leader - p.s)
+    if (this.last && this.last.grade !== 'MISS') chase(p, leader - p.s, finish)
     const targetSpeed =
       46 * speed +
-      3.1 * draft(leader - p.s, p.s) -
+      3.1 * draft(leader - p.s, p.s, finish) -
       (w * (4.5 + strength * 2.75 + 4.5 * (1 - inward))) / grip -
       (slide ? (inBend > 0.5 ? mix(5.5, 1.25, inward) : 1.25) : 0) +
       (this.nitro > 0 ? 23 : p.pad > 0 ? 18 : this.boost > 0 ? 15 : 0)
@@ -415,7 +377,7 @@ export class Race {
       if (p.s < turn.end) break
       this.scoreTurn()
     }
-    const pickup = pickups(p)
+    const pickup = pickups(p, features)
     if (pickup) {
       this.pickup = { kind: pickup, time: this.time }
       this.collected++
@@ -428,16 +390,17 @@ export class Race {
     if (this.finish) return
     const p = this.player,
       s = p.s,
-      b = curve(s)
+      b = curve(s, this.course.bends)
     this.drive(p, b, weight(s, b))
     if (this.bots.length > 1) {
       this.tickGroup()
       return
     }
+    const { separation } = this.course
     const bot = this.bot
     if (abs(bot.s - s) > 15) bot.side = 0
     if (abs(bot.s - s) < 14 && !bot.side) bot.side = p.lane > 1 ? -1 : 1
-    rivalTick(bot, this.rivalProfile)
+    rivalTick(bot, this.rivalProfile, this.course)
     // The opponent yields the inside line when a pass starts.
     if (
       abs(bot.s - p.s) < 5.6 &&
@@ -461,38 +424,38 @@ export class Race {
       if (this.vx * side < 0) this.vx = 0
     }
     this.time += DT
-    if (!this.rivalFinish && this.bot.s >= FINISH) this.rivalFinish = crossing(this.bot, this.time)
-    if (p.s >= FINISH) {
-      this.finish = crossing(p, this.time)
+    if (!this.rivalFinish && this.bot.s >= this.course.finish) this.rivalFinish = crossing(this.bot, this.time, this.course.finish)
+    if (p.s >= this.course.finish) {
+      this.finish = crossing(p, this.time, this.course.finish)
       if (!this.rivalFinish) {
         this.projected[0] = true
-        this.rivalFinish = rivalTime(this.bot, this.time, this.rivalProfile)
+        this.rivalFinish = rivalTime(this.bot, this.time, this.rivalProfile, this.course)
       }
     }
   }
   tickGroup() {
     const p = this.player
     const lane = p.lane
-    groupTick(this.bots, this.rivalProfiles, p)
+    groupTick(this.bots, this.rivalProfiles, this.course, p)
     if ((p.lane - lane) * this.vx < 0) this.vx = 0
     this.time += DT
     this.recordCrossings(this.bots, this.time)
-    if (p.s < FINISH) return
-    this.finish = crossing(p, this.time)
+    if (p.s < this.course.finish) return
+    this.finish = crossing(p, this.time, this.course.finish)
     // Continue the entire field on copies: remaining cars can still interact
     // and choose different fork routes. Freeze the live scene at the line.
     const cars = this.bots.map(car => ({ ...car }))
     let time = this.time
     while (this.botFinishes.includes(0)) {
-      groupTick(cars, this.rivalProfiles)
+      groupTick(cars, this.rivalProfiles, this.course)
       time += DT
       this.recordCrossings(cars, time, true)
     }
   }
   recordCrossings(cars, time, projected = false) {
     cars.forEach((car, i) => {
-      if (this.botFinishes[i] || car.s < FINISH) return
-      const finish = crossing(car, time)
+      if (this.botFinishes[i] || car.s < this.course.finish) return
+      const finish = crossing(car, time, this.course.finish)
       this.botFinishes[i] = finish
       this.projected[i] = projected
       if (!this.rivalFinish || finish < this.rivalFinish) this.rivalFinish = finish
@@ -522,7 +485,7 @@ export class Race {
       win,
       place,
       delta: target - this.finish,
-      rank: win ? (this.perfect >= 15 ? 'S' : 'A') : this.perfect >= 5 ? 'B' : 'C',
+      rank: win ? (this.perfect >= Math.ceil(this.course.bends.length * 5 / 6) ? 'S' : 'A') : this.perfect >= 5 ? 'B' : 'C',
     }
   }
 }

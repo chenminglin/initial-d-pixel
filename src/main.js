@@ -1,7 +1,7 @@
 import { images, clamp } from './draw.js'
 import { grid } from './night.js'
-import { Race, DT, format, FINISH } from './race.js'
-import { zone, features, splits } from './course.js'
+import { Race, DT, format } from './race.js'
+import { COURSES, DEFAULT_COURSE, courseById } from './course.js'
 import { rewards } from './scenery.js'
 import { bindInputs } from './input.js'
 import { World } from './world.js'
@@ -33,6 +33,7 @@ let garage,
   garageReturn = 'home',
   selectedVehicle = DEFAULT_VEHICLE,
   selectedRival = rivalVehicleFor(DEFAULT_VEHICLE.id),
+  selectedCourse = DEFAULT_COURSE,
   selectedRaceMode = 'duel',
   raceVehicles = [],
   markers = [],
@@ -50,9 +51,10 @@ const show = (id, value) => {
 }
 const active = () => mode === 'playing' || mode === 'count'
 function recordText() {
-  text('best', isFinite(platform.best) ? '最佳纪录  ' + format(platform.best) : '')
+  const best = platform.bestFor(selectedCourse.id)
+  text('best', isFinite(best) ? selectedCourse.name + '纪录  ' + format(best) : '')
 }
-platform.init().then(recordText)
+platform.init(COURSES.map(course => course.id)).then(recordText)
 function resize() {
   if (!art) return
   const ratio = game.clientWidth / game.clientHeight
@@ -104,17 +106,18 @@ function openGarage() {
   garageReturn = mode === 'finish' ? 'finish' : 'home'
   stop()
   setMode('garage')
-  garage.setMatch(selectedVehicle.id, selectedRival.id, selectedRaceMode)
+  garage.setMatch(selectedVehicle.id, selectedRival.id, selectedRaceMode, selectedCourse.id)
   garage.open()
 }
 function leaveGarage() {
   setMode(garageReturn)
   $(garageReturn === 'finish' ? 'change-car' : 'start').focus()
 }
-function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMode) {
+function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMode, courseId = selectedCourse.id) {
   if (!ready) return
   const chosen = vehicleById(vehicleId)
   if (chosen) selectedVehicle = chosen
+  selectedCourse = courseById(courseId) || selectedCourse
   selectedRaceMode = raceMode === 'group' ? 'group' : 'duel'
   const group = selectedRaceMode === 'group'
   selectedRival = rivalVehicleFor(selectedVehicle.id, group ? selectedRival.id : rivalId)
@@ -122,14 +125,16 @@ function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMod
   raceVehicles = [selectedVehicle, ...opponents]
   lastRankOrder = ''
   stop()
+  world.setCourse(selectedCourse)
   world.setVehicle(selectedVehicle.id, opponents.map((vehicle) => vehicle.id))
   driverHud.setDrivers(selectedVehicle, group ? null : selectedRival)
   world.reset()
   game.dataset.vehicle = selectedVehicle.id
+  game.dataset.course = selectedCourse.id
   game.dataset.raceMode = selectedRaceMode
   game.dataset.rivalVehicle = group ? '' : selectedRival.id
   game.dataset.rivalVehicles = opponents.map((vehicle) => vehicle.id).join(',')
-  race = new Race(selectedVehicle.physics, group ? opponents.map((vehicle) => vehicle.physics) : selectedRival.physics)
+  race = new Race(selectedVehicle.physics, group ? opponents.map((vehicle) => vehicle.physics) : selectedRival.physics, selectedCourse)
   for (const marker of markers.slice(1)) marker.remove()
   markers = [$('rival')]
   for (let i = 1; i < opponents.length; i++) {
@@ -169,9 +174,10 @@ function finish() {
   clearInputs()
   const { win, delta, rank, place } = race.report()
   const group = selectedRaceMode === 'group'
+  const { id: courseId, name: courseName, bends } = race.course
   sound.finish(win)
-  const best = race.finish < platform.best
-  platform.record(race.finish)
+  const best = race.finish < platform.bestFor(courseId)
+  platform.record(race.finish, courseId)
   text('heading', group ? win ? '四车赛夺冠！' : '四车赛 · 第 ' + place + ' 名' : win ? '冲线胜利！' : '惜败对手')
   text('continue', group ? '随机对手，再跑一局' : '同一对阵再来一局')
   text('change-car', group ? '返回车库' : '调整对阵')
@@ -185,15 +191,15 @@ function finish() {
       '#' + row.rank + ' ' + (row.index === 0 ? '你 · ' : '') + raceVehicles[row.index].driver,
       (row.projected ? '预计 ' : '') + format(row.finish),
     ]),
-    ['完美漂移', race.perfect + ' / 18'],
-    ['最佳纪录', format(platform.best)],
+    ['完美漂移', race.perfect + ' / ' + bends.length],
+    [courseName + '纪录', format(platform.bestFor(courseId))],
   ] : [
     ['本局对阵', selectedVehicle.shortName + ' vs ' + selectedRival.shortName],
     [best ? '完赛时间 · 新纪录' : '完赛时间', format(race.finish)],
     [win ? '领先' : '落后', Math.abs(delta).toFixed(2) + ' 秒'],
-    ['完美漂移', race.perfect + ' / 18'],
+    ['完美漂移', race.perfect + ' / ' + bends.length],
     ['最高连击', race.longest + ' ×'],
-    ['最佳纪录', format(platform.best)],
+    [courseName + '纪录', format(platform.bestFor(courseId))],
   ]
   for (const [label, value] of rows) {
     const p = document.createElement('p'),
@@ -208,12 +214,13 @@ function finish() {
 }
 function hud() {
   const r = race, s = r.player.s, group = selectedRaceMode === 'group'
+  const { finish, zone, features, splits, bends } = r.course
   const bots = r.bots || [r.bot]
   const standings = group ? r.standings() : null
   const playerRank = standings && standings.find(row => row.index === 0).rank
   const targetRow = standings && standings.find(row => row.index !== 0)
   const target = targetRow ? bots[targetRow.index - 1] : r.bot
-  const diff = Math.min(FINISH, target.s) - Math.min(FINISH, s)
+  const diff = Math.min(finish, target.s) - Math.min(finish, s)
   if (group) {
     const order = standings.map(row => row.index).join(',')
     if (order !== lastRankOrder) {
@@ -225,7 +232,7 @@ function hud() {
   }
   driverHud.update(r, mode)
   text('speed', Math.round(r.player.speed * 3.6))
-  text('stage', zone(s).name + ' · ' + Math.min(18, r.index + 1) + '/18')
+  text('stage', zone(s).name + ' · ' + Math.min(bends.length, r.index + 1) + '/' + bends.length)
   text(
     'gap',
     (group ? '第 ' + playerRank + '/' + raceVehicles.length + ' · ' : '') +
@@ -235,9 +242,9 @@ function hud() {
       (!group && r.bot.drifting ? ' · 对手漂移' : ''),
   )
   text('timer', format(r.time))
-  $('fill').style.width = clamp(s / FINISH) * 100 + '%'
+  $('fill').style.width = clamp(s / finish) * 100 + '%'
   markers.forEach((marker, i) => {
-    marker.style.left = clamp(bots[i].s / FINISH) * 100 + '%'
+    marker.style.left = clamp(bots[i].s / finish) * 100 + '%'
   })
   const turn = r.turn,
     eta = r.eta,
@@ -450,8 +457,10 @@ async function boot() {
     world = new World(stacks)
     garage = new Garage({
       vehicles: VEHICLES,
+      courses: COURSES,
       initialId: selectedVehicle.id,
       initialRivalId: selectedRival.id,
+      initialCourseId: selectedCourse.id,
       preview: (id, angle) => world.previewVehicle(id, angle),
       onSelect: () => {},
       onStart: start,

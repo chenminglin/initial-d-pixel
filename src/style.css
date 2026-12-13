@@ -950,6 +950,49 @@ nav {
   #garage .garage-kicker { display: none; }
   #garage .garage-modes { margin-left: 0; }
 }
+#garage #garage-course-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(5px, 1vw, 10px);
+}
+#garage [data-course] {
+  --route: #73e7fc;
+  min-height: 48px;
+  border: 1px solid #425f87;
+  background: #0d203c;
+  color: #ecf5ff;
+}
+#garage [data-course='akagi'] { --route: #ff9c78; }
+#garage [data-course='myogi'] { --route: #85edb5; }
+#garage [data-course] strong { font-size: 15px; }
+#garage [data-course] small {
+  color: var(--route);
+  margin-left: 10px;
+  font: bold 12px monospace;
+  white-space: nowrap;
+}
+#garage [data-course]:hover { background: #1b3354; }
+#garage [data-course][aria-pressed='true'] {
+  border-color: var(--route);
+  box-shadow: inset 0 -3px var(--route);
+  background: #203b5e;
+}
+#garage #garage-course-info {
+  margin: 5px 0 10px;
+  text-align: center;
+  color: #d6e7ff;
+  font-size: 12px;
+  line-height: 1.4;
+}
+@media (max-width: 660px) {
+  #garage [data-course] strong { font-size: 14px; }
+  #garage [data-course] small {
+    display: block;
+    margin: 2px 0 4px;
+    font-size: 10px;
+  }
+  #garage #garage-course-info { font-size: 11px; }
+}
 #garage .garage-match {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

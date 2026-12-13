@@ -5,7 +5,7 @@ const pad = (n) => (n < 10 ? '0' : '') + n
 const portraitPath = (id) => './art/drivers/' + id + '.png'
 
 export class Garage {
-  constructor({ vehicles, initialId, initialRivalId, preview, onSelect, onStart, onBack }) {
+  constructor({ vehicles, initialId, initialRivalId, courses = [], initialCourseId, preview, onSelect, onStart, onBack }) {
     this.vehicles = vehicles
     this.preview = preview
     this.onSelect = onSelect
@@ -13,6 +13,24 @@ export class Garage {
     this.onBack = onBack
     this.root = byId('garage')
     this.roster = byId('garage-roster')
+    this.courses = courses
+    this.courseList = byId('garage-course-list')
+    this.courseList.textContent = ''
+    byId('garage-courses').hidden = !courses.length
+    this.courseButtons = courses.map(course => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.dataset.course = course.id
+      const label = document.createElement('strong')
+      label.textContent = course.name
+      const detail = document.createElement('small')
+      const turns = Array.isArray(course.bends) ? course.bends.length : course.bends
+      detail.textContent = (course.finish / 1000).toFixed(2) + ' km · ' + turns + '弯'
+      button.append(label, detail)
+      button.addEventListener('click', () => this.selectCourse(course.id))
+      this.courseList.appendChild(button)
+      return button
+    })
     this.modes = { duel: byId('garage-mode-duel'), group: byId('garage-mode-group') }
     for (const [mode, button] of Object.entries(this.modes)) {
       button.addEventListener('click', () => {
@@ -76,13 +94,23 @@ export class Garage {
       return button
     })
     this.confirm.addEventListener('click', () => {
-      if (this.match && !this.root.hidden) this.onStart(this.match.player, this.match.rival, this.mode)
+      if (this.match && !this.root.hidden) this.onStart(this.match.player, this.match.rival, this.mode, this.courseId)
     })
     this.back.addEventListener('click', () => this.onBack())
     this.root.addEventListener('keydown', (event) => this.keydown(event))
-    this.setMatch(initialId, initialRivalId)
+    this.setMatch(initialId, initialRivalId, 'duel', initialCourseId)
   }
-  setMatch(playerId, rivalId, mode = 'duel') {
+  selectCourse(id) {
+    const course = this.courses.find(c => c.id === id) || this.courses[0]
+    if (!course) return
+    this.courseId = course.id
+    byId('garage-course-info').textContent = course.description
+    for (const button of this.courseButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.course === course.id))
+    }
+  }
+  setMatch(playerId, rivalId, mode = 'duel', courseId = this.courseId) {
+    this.selectCourse(courseId)
     this.mode = mode === 'group' ? 'group' : 'duel'
     const group = this.mode === 'group'
     this.root.dataset.mode = this.mode
@@ -199,6 +227,15 @@ export class Garage {
     } else if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End') {
       event.preventDefault()
       event.stopPropagation()
+      if (this.courseList.contains(event.target)) {
+        const length = this.courses.length
+        const current = this.courseButtons.indexOf(event.target)
+        const next = key === 'Home' ? 0 : key === 'End' ? length - 1 :
+          (current + (key === 'ArrowLeft' ? -1 : 1) + length) % length
+        this.courseButtons[next].focus()
+        this.selectCourse(this.courses[next].id)
+        return
+      }
       const length = this.vehicles.length
       if (!length) return
       const next = key === 'Home' ? 0 : key === 'End' ? length - 1 :
