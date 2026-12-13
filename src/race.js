@@ -1,5 +1,6 @@
 import { clamp, mix, sin, cos, PI, min, max, abs, floor } from './draw.js'
 import { GRID, FINISH, bends, sweep, separation, features, splits } from './course.js'
+import { vehicleById } from './vehicles.js'
 export { FINISH, bends }
 export const DT = 1 / 120
 function ease(t) {
@@ -78,16 +79,27 @@ function pickups(car, smoothBoost = false) {
     return f.kind
   }
 }
-const rivalCruise = 49.5
+// FD3S is the original pace. Compress differences for a competitive field;
+// the profile is fixed at the grid and never depends on the player's progress.
+const rivalBase = vehicleById('fd3s').physics
+function rivalProfile(input) {
+  const spec = vehiclePhysics(input, rivalBase)
+  return Object.freeze({
+    cruise: 49.5 * mix(1, spec.speed / rivalBase.speed, 0.48),
+    acceleration: mix(1, spec.acceleration / rivalBase.acceleration, 0.8),
+    grip: mix(1, spec.grip / rivalBase.grip, 0.85),
+    drift: mix(1, spec.drift / rivalBase.drift, 0.8),
+  })
+}
 const smooth = (x) => {
   const t = clamp(x)
   return t * t * (3 - 2 * t)
 }
 // Plan the next corner from the driver's own track position, independent of the race gap.
 // A small repeatable timing variation lets the driver miss the ideal line at some bends.
-function rivalPlan(s) {
+function rivalPlan(s, profile) {
   const b = bends.find((turn) => s >= turn.start - 78 && s < turn.end + 26)
-  if (!b) return { limit: rivalCruise, line: 1.28, slip: 0 }
+  if (!b) return { limit: profile.cruise, line: 1.28, slip: 0 }
   const sharp = abs(b.angle)
   const late = sin((b.index + 1) * 2.17)
   const look = 35 + sharp * 7 + late * 4
@@ -95,7 +107,7 @@ function rivalPlan(s) {
   const u = (s - b.start) / b.length
   const braking = smooth((s - b.start + look) / (look + b.length * 0.26))
   const exit = smooth((1.08 - u) / (1.08 - apex))
-  const cornerLimit = rivalCruise - (2.9 + sharp * 2.42 + late * 0.55) * braking * exit
+  const cornerLimit = profile.cruise - (2.9 + sharp * 2.42 + late * 0.55) * braking * exit / profile.grip
   const turnPhase = smooth((u + 0.15) / (apex + 0.15)) * smooth((1.20 - u) / (1.20 - apex))
   const approach = smooth((s - b.start + 69) / 54) * smooth((0.26 - u) / 0.32)
   const unwind = smooth((u - apex) / (1.1 - apex)) * smooth((1.26 - u) / 0.44)
@@ -105,21 +117,23 @@ function rivalPlan(s) {
   const turnIn = 0.028 + late * 0.024
   const settle = smooth((u - turnIn) / 0.21) * smooth((1.10 - u) / (0.37 + late * 0.045))
   const angle = sharp >= 1.43 ? 0.46 + amount * 0.29 : 0
-  const slide = angle * settle
+  const slide = angle * settle * profile.drift
   return {
     limit: cornerLimit,
     line: 1.28 + b.dir * (1.33 * turnPhase - 1.08 * approach - 0.94 * unwind),
     slip: b.dir * (slide + 0.095 * turnPhase * (1 - settle)),
   }
 }
-function rivalTick(bot) {
+function rivalTick(bot, profile) {
   const s = bot.s
-  const plan = rivalPlan(s)
+  const plan = rivalPlan(s, profile)
   const target = plan.limit + (bot.pad > 0 ? 13 : 0)
   const correction = target - bot.speed
   // A small deadband avoids flickering brake lamps while settling onto target speed.
   bot.braking = correction < -0.55
-  bot.speed += clamp(correction * (correction < 0 ? 2.6 : 2.2), -17.0, bot.pad ? 27 : 21.5) * DT
+  const rate = correction < 0 ? 2.6 : 2.2 * profile.acceleration
+  const accelerationLimit = (bot.pad ? 27 : 21.5) * profile.acceleration
+  bot.speed += clamp(correction * rate, -17.0, accelerationLimit) * DT
   bot.s += bot.speed * DT
   const fork = splits.find(({ start, end }) => s > start - 68 && s < end + 15)
   const divided = separation(s) > 0
@@ -143,11 +157,11 @@ function crossing(car, time) {
   return time - (car.s - FINISH) / car.speed
 }
 // Predict a trailing opponent's finish using the same deterministic simulation.
-function rivalTime(bot, time) {
+function rivalTime(bot, time, profile) {
   const car = { ...bot, side: 0 }
   let t = time
   while (car.s < FINISH) {
-    rivalTick(car)
+    rivalTick(car, profile)
     t += DT
   }
   return crossing(car, t)
@@ -156,18 +170,19 @@ function rivalTime(bot, time) {
 // Arcade tuning multipliers, not real-world performance measurements. Keep the
 // default values at 1 so a Race without a selected vehicle drives as before.
 const BASE_PHYSICS = Object.freeze({ speed: 1, acceleration: 1, grip: 1, drift: 1 })
-function vehiclePhysics(input) {
-  if (!input || typeof input !== 'object') return BASE_PHYSICS
+function vehiclePhysics(input, fallback = BASE_PHYSICS) {
+  if (!input || typeof input !== 'object') return fallback
   const spec = {}
   for (const key of Object.keys(BASE_PHYSICS)) {
     const value = input[key]
-    spec[key] = Number.isFinite(value) && value > 0 ? clamp(value, 0.8, 1.25) : 1
+    spec[key] = Number.isFinite(value) && value > 0 ? clamp(value, 0.8, 1.25) : fallback[key]
   }
   return Object.freeze(spec)
 }
 
 export class Race {
-  constructor(physics) {
+  constructor(physics, rivalPhysics) {
+    this.rivalProfile = rivalProfile(rivalPhysics)
     this.physics = vehiclePhysics(physics)
     this.player = { ...opponent(), lane: -2.85 }
     this.pickup = null
@@ -343,7 +358,7 @@ export class Race {
     const bot = this.bot
     if (abs(bot.s - s) > 15) bot.side = 0
     if (abs(bot.s - s) < 14 && !bot.side) bot.side = p.lane > 1 ? -1 : 1
-    rivalTick(bot)
+    rivalTick(bot, this.rivalProfile)
     // The opponent yields the inside line when a pass starts.
     if (
       abs(bot.s - p.s) < 5.6 &&
@@ -370,7 +385,7 @@ export class Race {
     if (!this.rivalFinish && this.bot.s >= FINISH) this.rivalFinish = crossing(this.bot, this.time)
     if (p.s >= FINISH) {
       this.finish = crossing(p, this.time)
-      if (!this.rivalFinish) this.rivalFinish = rivalTime(this.bot, this.time)
+      if (!this.rivalFinish) this.rivalFinish = rivalTime(this.bot, this.time, this.rivalProfile)
     }
   }
   report() {

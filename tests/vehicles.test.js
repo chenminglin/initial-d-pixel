@@ -2,7 +2,7 @@ import { driftDriver } from './drive-strategy.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { VEHICLES, DEFAULT_VEHICLE, vehicleById } from '../src/vehicles.js'
+import { VEHICLES, DEFAULT_VEHICLE, vehicleById, rivalVehicleFor } from '../src/vehicles.js'
 import { Race, DT, bends } from '../src/race.js'
 
 test('twelve canon models have different, well-formed stack sprites and arcade profiles', async () => {
@@ -42,4 +42,15 @@ test('the twelve real roster profiles can all finish and win a clean run', () =>
     times.add(race.finish.toFixed(2))
   }
   assert.equal(times.size, VEHICLES.length)
+})
+
+test('every distinct driver from the roster is selectable as an opponent', () => {
+  for (const p of VEHICLES) {
+    for (const rival of VEHICLES) {
+      const chosen = rivalVehicleFor(p.id, rival.id)
+      if (rival === p) assert.notEqual(chosen, p)
+      else assert.equal(chosen, rival)
+    }
+    assert.equal(rivalVehicleFor(p.id, 'missing'), rivalVehicleFor(p.id))
+  }
 })

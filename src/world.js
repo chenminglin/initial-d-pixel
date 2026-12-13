@@ -106,8 +106,8 @@ export class World {
     }
     return this.garageModels.get(key)
   }
-  setVehicle(id) {
-    this.models = [this.modelFor(id), this.modelFor(rivalVehicleFor(id).id)]
+  setVehicle(id, rivalId) {
+    this.models = [this.modelFor(id), this.modelFor(rivalVehicleFor(id, rivalId).id)]
   }
   previewVehicle(id, angle) {
     return this.modelFor(id).render(angle, 0, 0, 0)

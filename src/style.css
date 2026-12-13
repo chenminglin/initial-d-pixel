@@ -918,6 +918,72 @@ nav {
 }
 #garage .garage-back span { display: inline-block; color: #ffcf25; font-size: 19px; margin-right: 3px; }
 #garage .garage-back:hover { background: #152d52; }
+#garage .garage-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(6px, 2vw, 18px);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #091731;
+  padding: 6px 0;
+  margin: -6px 0 6px;
+  box-shadow: 0 -16px #091731;
+}
+#garage .garage-match i { color: #ffcf25; font: italic 900 16px monospace; }
+#garage .garage-match button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  border: 1px solid #54729d;
+  background: #102649;
+}
+#garage .garage-match span {
+  font-weight: bold;
+  color: #bed2ed;
+  font-size: 13px;
+}
+#garage .garage-match b { font: bold 16px monospace; }
+#garage .garage-match strong { font-size: 15px; }
+#garage .garage-match button:hover { background: #203e67; }
+#garage .garage-match button[aria-pressed='true'] {
+  color: #ffe774;
+  background: #27334a;
+  border-color: #ffcf25;
+  box-shadow: inset 0 -3px #ffcf25;
+}
+#garage .garage-match [aria-pressed='true'] span { color: #fff; }
+#garage .garage-instruction {
+  margin: 10px 0 0;
+  color: #c7dcf7;
+  font-size: 12px;
+}
+#garage .garage-car { scroll-margin-top: 70px; }
+#garage .garage-car[data-slot] .garage-car-top::before {
+  order: 1;
+  color: #ffda4a;
+  content: '我方';
+  font: bold 11px sans-serif;
+}
+#garage .garage-car[data-slot='rival'] .garage-car-top::before {
+  content: '对手';
+  color: #8ae2fd;
+}
+#garage .garage-car-portrait { order: 2; }
+@media (max-width: 620px) {
+  #garage .garage-match button {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 8px;
+    padding: 4px 0 6px;
+  }
+  #garage .garage-match strong { grid-column: 1 / -1; font-size: 13px; }
+  #garage .garage-match b { font-size: 14px; }
+  #garage .garage-instruction { font-size: 11px; }
+}
 #garage .garage-showcase {
   display: grid;
   grid-template-columns: minmax(0, 1.14fr) minmax(0, .86fr);

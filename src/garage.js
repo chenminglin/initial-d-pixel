@@ -1,9 +1,11 @@
+import { rivalVehicleFor } from './vehicles.js'
+
 const byId = (id) => document.getElementById(id)
 const pad = (n) => (n < 10 ? '0' : '') + n
 const portraitPath = (id) => './art/drivers/' + id + '.png'
 
 export class Garage {
-  constructor({ vehicles, initialId, preview, onSelect, onStart, onBack }) {
+  constructor({ vehicles, initialId, initialRivalId, preview, onSelect, onStart, onBack }) {
     this.vehicles = vehicles
     this.preview = preview
     this.onSelect = onSelect
@@ -11,6 +13,13 @@ export class Garage {
     this.onBack = onBack
     this.root = byId('garage')
     this.roster = byId('garage-roster')
+    this.slots = { player: byId('garage-slot-player'), rival: byId('garage-slot-rival') }
+    for (const [side, slot] of Object.entries(this.slots)) {
+      slot.addEventListener('click', () => {
+        this.active = side
+        this.renderMatch()
+      })
+    }
     this.confirm = byId('garage-start')
     this.back = byId('garage-back')
     this.portrait = byId('garage-portrait')
@@ -59,13 +68,21 @@ export class Garage {
       return button
     })
     this.confirm.addEventListener('click', () => {
-      const vehicle = this.vehicles[this.selection]
-      if (vehicle && !this.root.hidden) this.onStart(vehicle.id)
+      if (this.match && !this.root.hidden) this.onStart(this.match.player, this.match.rival)
     })
     this.back.addEventListener('click', () => this.onBack())
     this.root.addEventListener('keydown', (event) => this.keydown(event))
-    const initial = vehicles.find((vehicle) => vehicle.id === initialId) || vehicles[0]
-    if (initial) this.select(initial.id, false, false)
+    this.setMatch(initialId, initialRivalId)
+  }
+  setMatch(playerId, rivalId) {
+    const player = this.vehicles.find(v => v.id === playerId) || this.vehicles[0]
+    const others = this.vehicles.filter(v => v !== player)
+    const rival = others.find(v => v.id === rivalId) ||
+      others.find(v => v.id === rivalVehicleFor(player.id).id) || others[0]
+    this.match = rival ? { player: player.id, rival: rival.id } : null
+    this.confirm.disabled = !this.match
+    this.active = 'player'
+    if (this.match) this.renderMatch()
   }
   open() {
     if (!this.root.hidden) return
@@ -83,12 +100,30 @@ export class Garage {
     this.frame = 0
   }
   select(id, focus = false, notify = true) {
-    const index = this.vehicles.findIndex((vehicle) => vehicle.id === id)
-    if (index < 0) return false
-    if (index === this.selection) {
-      if (focus) this.buttons[index].focus()
-      return true
+    if (!this.match || !this.vehicles.some(v => v.id === id)) return false
+    const previous = this.match[this.active]
+    if (id !== previous) {
+      const other = this.active === 'player' ? 'rival' : 'player'
+      if (this.match[other] === id) this.match[other] = previous
+      this.match[this.active] = id
+      this.renderMatch()
+      if (notify) this.onSelect(this.match.player, this.match.rival)
     }
+    if (focus) this.buttons[this.selection].focus()
+    return true
+  }
+  renderMatch() {
+    if (!this.match) return
+    for (const [side, slot] of Object.entries(this.slots)) {
+      const car = this.vehicles.find(v => v.id === this.match[side])
+      slot.dataset.vehicle = car.id
+      slot.setAttribute('aria-pressed', String(side === this.active))
+      slot.querySelector('b').textContent = car.shortName
+      slot.querySelector('strong').textContent = car.driver
+    }
+    const id = this.match[this.active]
+    const index = this.vehicles.findIndex(v => v.id === id)
+    this.roster.setAttribute('aria-label', this.active === 'player' ? '选择我方车辆' : '选择对手车辆')
     this.selection = index
     const vehicle = this.vehicles[index]
     this.portrait.src = portraitPath(id)
@@ -103,14 +138,15 @@ export class Garage {
       stat.querySelector('b').textContent = value.toFixed(1)
     }
     this.buttons.forEach((button, n) => {
+      const carId = this.vehicles[n].id
+      if (carId === this.match.player) button.dataset.slot = 'player'
+      else if (carId === this.match.rival) button.dataset.slot = 'rival'
+      else delete button.dataset.slot
       button.setAttribute('aria-pressed', n === index ? 'true' : 'false')
       button.tabIndex = n === index ? 0 : -1
     })
     this.facing = -0.65
     if (!this.root.hidden) this.draw()
-    if (focus) this.buttons[index].focus()
-    if (notify) this.onSelect(id)
-    return true
   }
   animate(time) {
     this.frame = 0

@@ -31,7 +31,8 @@ let scene,
   slow = 0
 let garage,
   garageReturn = 'home',
-  selectedVehicle = DEFAULT_VEHICLE
+  selectedVehicle = DEFAULT_VEHICLE,
+  selectedRival = rivalVehicleFor(DEFAULT_VEHICLE.id)
 let remaining = 0,
   view = -1,
   ready = false,
@@ -99,23 +100,25 @@ function openGarage() {
   garageReturn = mode === 'finish' ? 'finish' : 'home'
   stop()
   setMode('garage')
-  garage.select(selectedVehicle.id, false, false)
+  garage.setMatch(selectedVehicle.id, selectedRival.id)
   garage.open()
 }
 function leaveGarage() {
   setMode(garageReturn)
   $(garageReturn === 'finish' ? 'change-car' : 'start').focus()
 }
-function start(vehicleId) {
+function start(vehicleId, rivalId = selectedRival.id) {
   if (!ready) return
   const chosen = vehicleById(vehicleId)
   if (chosen) selectedVehicle = chosen
+  selectedRival = rivalVehicleFor(selectedVehicle.id, rivalId)
   stop()
-  world.setVehicle(selectedVehicle.id)
-  driverHud.setDrivers(selectedVehicle, rivalVehicleFor(selectedVehicle.id))
+  world.setVehicle(selectedVehicle.id, selectedRival.id)
+  driverHud.setDrivers(selectedVehicle, selectedRival)
   world.reset()
   game.dataset.vehicle = selectedVehicle.id
-  race = new Race(selectedVehicle.physics)
+  game.dataset.rivalVehicle = selectedRival.id
+  race = new Race(selectedVehicle.physics, selectedRival.physics)
   race.view = view
   remaining = 3
   lastJudged = null
@@ -146,14 +149,15 @@ function finish() {
   const best = race.finish < platform.best
   platform.record(race.finish)
   text('heading', win ? '冲线胜利！' : '惜败对手')
-  text('continue', '驾驶同一辆车再来一局')
+  text('continue', '同一对阵再来一局')
+  text('change-car', '调整对阵')
   const report = $('report')
   report.textContent = ''
   const rankEl = document.createElement('strong')
   rankEl.textContent = rank
   report.appendChild(rankEl)
   const rows = [
-    ['本局用车', selectedVehicle.id.toUpperCase()],
+    ['本局对阵', selectedVehicle.shortName + ' vs ' + selectedRival.shortName],
     [best ? '完赛时间 · 新纪录' : '完赛时间', format(race.finish)],
     [win ? '领先' : '落后', Math.abs(delta).toFixed(2) + ' 秒'],
     ['完美漂移', race.perfect + ' / 18'],
@@ -400,6 +404,7 @@ async function boot() {
     garage = new Garage({
       vehicles: VEHICLES,
       initialId: selectedVehicle.id,
+      initialRivalId: selectedRival.id,
       preview: (id, angle) => world.previewVehicle(id, angle),
       onSelect: () => {},
       onStart: start,
