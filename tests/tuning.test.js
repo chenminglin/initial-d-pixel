@@ -68,7 +68,7 @@ test('stock identity and record class survive every cosmetic and sound-only part
   }
 })
 
-test('all 648 car and performance combinations stay inside Race bounds without clamping', () => {
+test('all cars with the original 54 performance combinations stay inside Race bounds without clamping', () => {
   let count = 0
   for (const vehicle of VEHICLES) {
     for (const engine of ['stock', 'sport'])
@@ -86,7 +86,7 @@ test('all 648 car and performance combinations stay inside Race bounds without c
             count++
           }
   }
-  assert.equal(count, 648)
+  assert.equal(count, VEHICLES.length * 54)
 })
 
 test('AE86 short gears launch harder; drift setup rewards short slides, not straight speed', () => {

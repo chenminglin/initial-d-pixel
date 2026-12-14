@@ -5,8 +5,8 @@ import { readFile } from 'node:fs/promises'
 import { VEHICLES, DEFAULT_VEHICLE, vehicleById, rivalVehicleFor, randomRivals } from '../src/vehicles.js'
 import { Race, DT, bends } from '../src/race.js'
 
-test('twelve canon models have different, well-formed stack sprites and arcade profiles', async () => {
-  const ids = ['ae86', 'fc3s', 'fd3s', 'r32', 's13', 'eg6', 'sileighty', 'evo3', 'sw20', 'ap1', 'gc8', 'ea11r']
+test('sixteen models have different, well-formed stack sprites and arcade profiles', async () => {
+  const ids = ['ae86', 'fc3s', 'fd3s', 'r32', 's13', 'eg6', 'sileighty', 'evo3', 'sw20', 'ap1', 'gc8', 'ea11r', 'levin', 'ek9', 'evo4', 'sxe10']
   assert.deepEqual(VEHICLES.map((car) => car.id), ids)
   assert.equal(DEFAULT_VEHICLE, vehicleById('ae86'))
   assert.deepEqual(DEFAULT_VEHICLE.physics, new Race().physics)
@@ -27,7 +27,7 @@ test('twelve canon models have different, well-formed stack sprites and arcade p
   assert.equal(profiles.size, ids.length)
 })
 
-test('the twelve real roster profiles can all finish and win a clean run', () => {
+test('the full roster of cars can all finish and win a clean run', () => {
   const times = new Set()
   for (const car of VEHICLES) {
     const race = new Race(car.physics)
@@ -65,4 +65,12 @@ test('random groups never contain the player or repeat an opponent', () => {
     }
     assert.notDeepEqual(first, last)
   }
+})
+
+test('additional drivers have individual engine timbres and gearing rather than the fallback voice', async () => {
+  const { engineVoice } = await import('../src/audio.js')
+  const { EngineAudioDrive } = await import('../src/engine-audio-drive.js')
+  const ids = ['ae86', 'levin', 'ek9', 'evo4', 'sxe10']
+  assert.equal(new Set(ids.map(id => JSON.stringify(engineVoice(id)))).size, ids.length)
+  assert.equal(new Set(ids.map(id => new EngineAudioDrive(id).limits[2])).size, ids.length)
 })

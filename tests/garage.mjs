@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 const launchOptions = process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {}
 const browser = await chromium.launch(launchOptions)
 const url = pathToFileURL('dist-minitool/index.html').href
-const ids = ['ae86', 'fc3s', 'fd3s', 'r32', 's13', 'eg6', 'sileighty', 'evo3', 'sw20', 'ap1', 'gc8', 'ea11r']
+const ids = ['ae86', 'fc3s', 'fd3s', 'r32', 's13', 'eg6', 'sileighty', 'evo3', 'sw20', 'ap1', 'gc8', 'ea11r', 'levin', 'ek9', 'evo4', 'sxe10']
 // Full-roster visual regression runs with an established campaign save.
 const unlockedGarage = async page => page.addInitScript(() => {
   window.xhs = {
@@ -52,11 +52,19 @@ try {
   await fresh.locator('#garage-next').click()
   await fresh.locator('#garage-next').click()
   assert.deepEqual(await fresh.locator('.garage-car:enabled').evaluateAll(list => list.map(el => el.dataset.vehicle)), ['ae86', 'fc3s', 'fd3s', 's13'])
-  assert.equal(await fresh.locator('.garage-car[data-locked="true"]').count(), 8)
+  assert.equal(await fresh.locator('.garage-car[data-locked="true"]').count(), ids.length - 4)
   assert.match(await fresh.locator('.garage-car[data-vehicle="eg6"]').innerText(), /首次完赛/)
+  assert.match(await fresh.locator('#garage-unlock-info').innerText(), /4 \/ 16 辆/)
+  const newcomers = ['秋山涉', '舘智幸', '岩城清次', '秋山延彦']
+  assert.deepEqual(await fresh.locator('.garage-car small').allTextContents().then(names => names.slice(-4)), newcomers)
+  for (const id of ids.slice(-4)) {
+    const card = fresh.locator('.garage-car[data-vehicle="' + id + '"]')
+    assert.ok(await card.isDisabled())
+    assert.ok((await card.locator('.garage-car-condition:visible').innerText()).trim())
+  }
   await fresh.locator('#garage-slot-rival').click()
-  assert.ok(await fresh.locator('.garage-car[data-vehicle="ea11r"]').isEnabled())
-  await fresh.locator('.garage-car[data-vehicle="ea11r"]').click()
+  assert.ok(await fresh.locator('.garage-car[data-vehicle="sxe10"]').isEnabled())
+  await fresh.locator('.garage-car[data-vehicle="sxe10"]').click()
   assert.ok(await fresh.locator('.garage-car[data-vehicle="ae86"]').isDisabled())
   await fresh.close()
 
@@ -92,13 +100,13 @@ try {
   assert.equal(await step(), 'drivers')
   await checkSelectionPoster(page, 190, 50)
   assert.equal(await selected(), 'ae86')
-  assert.equal(await page.locator('.garage-car:visible').count(), 12)
+  assert.equal(await page.locator('.garage-car:visible').count(), ids.length)
   assert.equal(await page.locator('.garage-page').count(), 0)
-  await page.waitForFunction(() => {
+  await page.waitForFunction(count => {
     const thumbs = [...document.querySelectorAll('.garage-car-portrait')]
-    return thumbs.length === 12 && thumbs.every((img) => img.complete && img.naturalWidth === 128)
-  })
-  assert.equal(new Set(await page.locator('.garage-car-portrait').evaluateAll((images) => images.map(({ src }) => src))).size, 12)
+    return thumbs.length === count && thumbs.every((img) => img.complete && img.naturalWidth === 128)
+  }, ids.length)
+  assert.equal(new Set(await page.locator('.garage-car-portrait').evaluateAll((images) => images.map(({ src }) => src))).size, ids.length)
   const fingerprints = new Set()
   const ratings = new Set()
   for (const id of ids) {
@@ -109,7 +117,7 @@ try {
       return image.complete && image.naturalWidth === 128
     })
     assert.equal(await page.locator('.garage-car[aria-pressed="true"]:visible').count(), 1)
-    assert.equal(await page.locator('.garage-car:visible').count(), 12)
+    assert.equal(await page.locator('.garage-car:visible').count(), ids.length)
     const png = await page.locator('#garage-preview').evaluate((c) => {
       const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
       if (!pixels.some((v, i) => i % 4 === 3 && v > 0)) throw Error('Blank vehicle sprite')
@@ -123,7 +131,7 @@ try {
   assert.equal(ratings.size, ids.length)
   assert.equal(await selected(), 'ae86')
   await page.keyboard.press('End')
-  assert.equal(await selected(), 'ea11r')
+  assert.equal(await selected(), 'sxe10')
   await page.keyboard.press('Escape')
   assert.equal(await step(), 'course')
   await page.keyboard.press('Escape')
@@ -140,15 +148,15 @@ try {
   await page.locator('#garage-slot-rival').focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('End')
-  assert.equal(await selected(), 'ea11r')
+  assert.equal(await selected(), 'sxe10')
   await page.keyboard.press('Enter')
   assert.equal(await mode(), 'count')
   assert.equal(await page.locator('#game').getAttribute('data-vehicle'), 'fc3s')
-  assert.equal(await page.locator('#game').getAttribute('data-rival-vehicle'), 'ea11r')
+  assert.equal(await page.locator('#game').getAttribute('data-rival-vehicle'), 'sxe10')
   assert.deepEqual(errors, [])
   await page.close()
 
-  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 740, height: 360 }]) {
     const mobile = await browser.newPage({ viewport, isMobile: true, hasTouch: true, offline: true })
     const failures = []
     mobile.on('pageerror', (error) => failures.push(error.message))
@@ -160,26 +168,31 @@ try {
     if (viewport.width === 390) await mobile.screenshot({ path: 'checks/garage-course-outlines.png' })
     await mobile.locator('#garage-next').tap()
     await checkSelectionPoster(mobile, viewport.width === 390 ? 138 : 112, viewport.width === 390 ? 46 : 40)
-    await mobile.locator('.garage-car[data-vehicle="ea11r"]').tap()
-    assert.equal(await mobile.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle'), 'ea11r')
-    assert.equal(await mobile.locator('.garage-car:visible').count(), 12)
-    assert.equal(await mobile.locator('#garage-portrait').getAttribute('src'), './art/drivers/ea11r.png')
+    if (viewport.width === 740) {
+      const first = await mobile.locator('.garage-car').first().boundingBox()
+      const footer = await mobile.locator('.garage-footer').boundingBox()
+      assert.ok(first.y + first.height <= footer.y, 'first row is visible above the landscape footer')
+    }
+    await mobile.locator('.garage-car[data-vehicle="sxe10"]').tap()
+    assert.equal(await mobile.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle'), 'sxe10')
+    assert.equal(await mobile.locator('.garage-car:visible').count(), ids.length)
+    assert.equal(await mobile.locator('#garage-portrait').getAttribute('src'), './art/drivers/sxe10.png')
     await mobile.locator('#garage-slot-rival').tap()
-    await mobile.locator('.garage-car[data-vehicle="ea11r"]').tap()
+    await mobile.locator('.garage-car[data-vehicle="sxe10"]').tap()
     assert.equal(await mobile.locator('#garage-slot-player').getAttribute('data-vehicle'), 'fd3s')
-    assert.equal(await mobile.locator('#garage-slot-rival').getAttribute('data-vehicle'), 'ea11r')
+    assert.equal(await mobile.locator('#garage-slot-rival').getAttribute('data-vehicle'), 'sxe10')
     await mobile.locator('.garage-car[data-vehicle="fd3s"]').tap()
-    assert.equal(await mobile.locator('#garage-slot-player').getAttribute('data-vehicle'), 'ea11r')
-    await mobile.locator('.garage-car[data-vehicle="gc8"]').tap()
-    assert.equal(await mobile.locator('.garage-car:visible').count(), 12)
-    assert.equal(await mobile.locator('#garage-slot-rival').getAttribute('data-vehicle'), 'gc8')
+    assert.equal(await mobile.locator('#garage-slot-player').getAttribute('data-vehicle'), 'sxe10')
+    await mobile.locator('.garage-car[data-vehicle="ek9"]').tap()
+    assert.equal(await mobile.locator('.garage-car:visible').count(), ids.length)
+    assert.equal(await mobile.locator('#garage-slot-rival').getAttribute('data-vehicle'), 'ek9')
     if (viewport.width === 390) await mobile.screenshot({ path: 'checks/garage-expanded-phone.png', fullPage: true })
     await mobile.locator('#garage-start').tap()
-    await mobile.locator('#game[data-mode="count"][data-vehicle="ea11r"][data-rival-vehicle="gc8"]').waitFor()
+    await mobile.locator('#game[data-mode="count"][data-vehicle="sxe10"][data-rival-vehicle="ek9"]').waitFor()
     assert.deepEqual(failures, [])
     await mobile.close()
   }
-  console.log('Garage: twelve distinct previews and ratings, keyboard and phone in one list, cancel and confirm, offline')
+  console.log('Garage: sixteen distinct previews and ratings, keyboard and phone in one list, cancel and confirm, offline')
 } finally {
   await browser.close()
 }

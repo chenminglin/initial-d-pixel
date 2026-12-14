@@ -113,8 +113,8 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     await nextGarage()
     assert.equal(await garageStep(), 'drivers')
     assert.equal(await page.locator('[aria-current="step"]').getAttribute('data-garage-indicator'), 'drivers')
-    assert.equal(await page.locator('.garage-car').count(), 12)
-    assert.equal(await page.locator('.garage-car:visible').count(), 12)
+    assert.equal(await page.locator('.garage-car').count(), 16)
+    assert.equal(await page.locator('.garage-car:visible').count(), 16)
     await shot('garage')
     await click('garage-start')
     assert.equal(await page.locator('#game').getAttribute('data-vehicle'), 'ae86')
@@ -333,7 +333,7 @@ for (const engine of process.env.WEBKIT_ONLY ? [webkit] : chromiumOnly ? [chromi
     await page.locator('#garage-course-list [data-course="myogi"]').click()
     await nextGarage()
     assert.ok(await page.locator('#garage-slot-rival').isHidden(), 'group race draws opponents, no picker')
-    assert.equal(await page.locator('.garage-car:visible').count(), 12)
+    assert.equal(await page.locator('.garage-car:visible').count(), 16)
     async function withDraw(button, draw) {
       await page.evaluate(({ button, draw }) => {
         const orig = Math.random

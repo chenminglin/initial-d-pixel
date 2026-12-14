@@ -10,6 +10,10 @@ const profiles = new Map([
   ['r32', [830, 7500, 1.05]],
   ['ap1', [890, 8000, 0.99]],
   ['ea11r', [900, 7600, 0.94]],
+  ['levin', [870, 7750, 0.98]],
+  ['ek9', [910, 8000, 0.97]],
+  ['evo4', [840, 7450, 1.04]],
+  ['sxe10', [850, 7650, 1.025]],
 ])
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
 const cutDuration = 0.125

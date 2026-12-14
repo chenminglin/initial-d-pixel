@@ -48,5 +48,20 @@ test('opponents can use locked cars without swapping one into the player slot', 
   assert.equal(canPickVehicle('gc8', 'rival', match), true)
   assert.equal(canPickVehicle('ae86', 'rival', match), false)
   assert.equal(canPickVehicle('ae86', 'rival', { ...match, rival: 'fc3s' }), true)
-  assert.deepEqual(randomRivals('ae86', 3, () => 0.999).map(car => car.id), ['ea11r', 'gc8', 'ap1'])
+  assert.deepEqual(randomRivals('ae86', 3, () => 0.999).map(car => car.id), ['sxe10', 'evo4', 'ek9'])
+})
+
+test('new drivers recognize old results and cost no credits, including fallback milestones', () => {
+  const oldSave = { credits: 500, finishes: 2, wins: 1, group: 2, clean: 2 }
+  const progress = createProgress(oldSave)
+  for (const [id, fallback] of [['levin', 2], ['ek9', 4], ['evo4', 7], ['sxe10', 9]]) {
+    assert.ok(vehicleUnlocked(id, progress), id)
+    const before = createProgress({ finishes: fallback - 1, credits: 500 })
+    assert.equal(vehicleUnlocked(id, before), false, id)
+    const { progress: after, reward } = settleRace(before, result())
+    assert.ok(newVehicleUnlocks(before, after).some(car => car.id === id), id)
+    assert.equal(after.credits, before.credits + reward)
+    assert.ok(vehicleUnlocked(id, createProgress(JSON.parse(JSON.stringify(after)))))
+  }
+  assert.equal(progress.credits, oldSave.credits)
 })

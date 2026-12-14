@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { VEHICLES } from '../src/vehicles.js'
 
-test('each of the twelve drivers has four unique separate RGBA racing portraits', async () => {
+test('each driver has four unique separate RGBA racing portraits', async () => {
   const digests = new Set()
   for (const vehicle of VEHICLES) {
     for (const emotion of ['neutral', 'drift', 'cheer', 'shock']) {
@@ -17,5 +17,5 @@ test('each of the twelve drivers has four unique separate RGBA racing portraits'
       digests.add(createHash('sha256').update(data).digest('hex'))
     }
   }
-  assert.equal(digests.size, 48)
+  assert.equal(digests.size, VEHICLES.length * 4)
 })

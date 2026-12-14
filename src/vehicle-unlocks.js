@@ -10,6 +10,10 @@ const goals = new Map([
   ['ea11r', ['跑完 3 条赛道或完赛 8 场', p => p.courses?.length >= 3 || p.finishes >= 8]],
   ['ap1', ['困难完赛或完赛 9 场', p => p.hard >= 1 || p.finishes >= 9]],
   ['gc8', ['赢 4 场或完赛 10 场', p => p.wins >= 4 || p.finishes >= 10]],
+  ['levin', ['完赛 2 场', p => p.finishes >= 2]],
+  ['ek9', ['赢 1 场或完赛 4 场', p => p.wins >= 1 || p.finishes >= 4]],
+  ['evo4', ['四车赛完赛 2 场或完赛 7 场', p => p.group >= 2 || p.finishes >= 7]],
+  ['sxe10', ['零撞墙完赛 2 场或完赛 9 场', p => p.clean >= 2 || p.finishes >= 9]],
 ])
 
 export function unlockCondition(id) {

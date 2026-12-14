@@ -9,6 +9,10 @@ const engines = {
   fd3s: { ...stockVoice, base: 53, pull: 1.98, ripple: 1.15, wobble: 0.8, cutoff: 510, bite: 0.24, overtone: 2.5, wave: 'triangle' },
   fc3s: { ...stockVoice, base: 50, pull: 1.9, ripple: 1.25, wobble: 1, cutoff: 470, bite: 0.18, overtone: 2.5, wave: 'triangle' },
   gc8: { ...stockVoice, base: 34, pull: 1.58, wobble: 3.6, cutoff: 325, bite: 0.2, overtone: 1.5 },
+  levin: { ...stockVoice, base: 43, pull: 1.97, wobble: 2.3, cutoff: 465, bite: 0.135 },
+  ek9: { ...stockVoice, base: 48, pull: 2.08, ripple: 1.5, wobble: 1.1, cutoff: 540, bite: 0.17, overtone: 3 },
+  evo4: { ...stockVoice, base: 36, pull: 1.69, ripple: 2.6, wobble: 3, cutoff: 370, bite: 0.19, overtone: 1.5 },
+  sxe10: { ...stockVoice, base: 42, pull: 1.8, ripple: 1.3, wobble: 1.4, cutoff: 425, bite: 0.125, wave: 'triangle' },
 }
 const engineMods = new Map([
   ['sport', { pull: 1.1, cutoff: 1.07 }],

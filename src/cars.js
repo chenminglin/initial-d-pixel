@@ -17,6 +17,10 @@ const profiles = {
   ap1: [0x324f7e, 0x212d51, 4, 134],
   gc8: [0x3154a8, 0x20356b, 2, 134],
   ea11r: [0xc74442, 0x8e262b, 18, 119],
+  levin: [0xf1efea, null, 5, 131],
+  ek9: [0xffda23, 0xc29122, 12, 126],
+  evo4: [0xedeff5, 0xb2bbcc, 1, 134],
+  sxe10: [0xaebdca, 0x778598, 2, 134],
 }
 // RGB to little-endian RGBA with the generator's blue-channel lift.
 function tint(rgb, k = 1, lift = 0) {
@@ -57,13 +61,15 @@ function customize(pixels, id, { paint, body, tip, decal, lights }, anchors) {
   const at = (x, y, z) => (46 * y + z) * w + x + 8
   const wing = body === 'wing' || (special && id === 'fd3s')
   const ducktail = body === 'ducktail'
-  const replace = (wing || ducktail) && ['fd3s', 'r32', 'gc8', 'evo3', 'sw20'].includes(id)
+  const replace = (wing || ducktail) && ['fd3s', 'r32', 'gc8', 'evo3', 'sw20', 'evo4', 'ek9'].includes(id)
+  const spoilerEnd = id === 'sw20' ? 19 : id === 'ek9' ? 18 : 14
+  const spoilerBase = id === 'fd3s' ? 26 : id === 'evo4' ? 28 : id === 'ek9' ? 40 : 29
   for (let y = 0; y < 62; y++)
     for (let z = 0; z < 46; z++)
       for (let x = rear; x <= nose; x++) {
         const pixel = pixels[(46 * y + z) * 136 + x]
         if (!pixel) continue
-        if (replace && x <= (id === 'sw20' ? 19 : 14) && z >= (id === 'fd3s' ? 26 : 29)) continue
+        if (replace && x <= spoilerEnd && z >= spoilerBase) continue
         if ((lights === 'warm' || lights === 'ice') && x >= nose - 5 && headGlass.has(pixel)) {
           const shine = z % 3 === 0
           data[at(x, y, z)] = lights === 'ice' ? tint(shine ? 0xd8ffff : 0x51cfff) : tint(shine ? 0xffef99 : 0xffac18)
@@ -114,7 +120,8 @@ function customize(pixels, id, { paint, body, tip, decal, lights }, anchors) {
         const fabric = (id === 'ap1' || id === 'ea11r') && source === tint(0x282a35, 1.2, 1.5)
         const roof = z >= 39 && source === tint(base, 1.11, 1.5)
         const deck = (x >= 96 || x <= 25) && z <= 28 && shades.has(source)
-        if (!fabric && !roof && !deck) continue
+        const carbon = id === 'levin' && (source === tint(0x333b4c) || source === tint(0x282e3c))
+        if (!fabric && !roof && !deck && !carbon) continue
         const band = Math.floor(Math.abs(y - 30.5))
         const i = at(x, y, z)
         if (decal === 'stripe' && band >= 2)
@@ -379,6 +386,10 @@ const axles = {
   'vehicle-ap1': [-41.5, 41.5, 23.5],
   'vehicle-gc8': [-42.5, 41.5, 24.5],
   'vehicle-ea11r': [-28.5, 30.5, 18],
+  'vehicle-levin': [-41.5, 40.5, 23.5],
+  'vehicle-ek9': [-38.5, 37.5, 23.5],
+  'vehicle-evo4': [-43.5, 41.5, 25],
+  'vehicle-sxe10': [-45.5, 42.5, 24.5],
 }
 // Stock GC8 wheels are gold; map only the rim, spoke and hub pixels.
 const goldRims = new Map([

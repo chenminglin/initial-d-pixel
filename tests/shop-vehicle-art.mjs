@@ -1,6 +1,8 @@
 // Source-only check using the same Pillow dependency as the art generators.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { tuningSlots, tuneVehicle } from '../src/tuning.js'
 import { World } from '../src/world.js'
 import { Car } from '../src/cars.js'
 import { VEHICLES } from '../src/vehicles.js'
@@ -27,9 +29,14 @@ globalThis.document = {
   }),
 }
 const results = []
+const shells = new Set()
 for (const name of names) {
   const model = visual => new Car(art, name, 'snow', visual)
   const stock = model({})
+  // A new body must change the silhouette or geometry, not only the palette.
+  const geometry = createHash('sha256').update(stock.body.points).digest('hex')
+  assert.ok(!shells.has(geometry), name)
+  shells.add(geometry)
   const diff = (a, b, angle) => {
     for (const car of [a, b]) car.render(angle, 0, 0, 0)
     return a.pixels.reduce((n, color, i) => n + Number(color !== b.pixels[i]), 0)
@@ -45,6 +52,16 @@ for (const name of names) {
   const world = Object.assign(Object.create(World.prototype), { carArt: art, garageModels: new Map() })
   const id = name.slice(8)
   const preview = visual => world.modelFor(id, visual)
+  if (['levin', 'ek9', 'evo4', 'sxe10'].includes(id)) {
+    const vehicle = VEHICLES.find(v => v.id === id)
+    for (const slot of tuningSlots(id).filter(slot => slot.group === 'appearance'))
+      for (const option of slot.options.slice(1)) {
+        const { visual } = tuneVehicle(vehicle, { [slot.id]: option.id })
+        const car = preview(visual)
+        const n = Math.max(...[-Math.PI / 2, 0, .7, Math.PI / 2].map(angle => diff(stock, car, angle)))
+        results.push({ name, slot: option.equipment, n })
+      }
+  }
   assert.equal(preview({}), preview({ decal: 'stock' }))
   assert.equal(diff(preview({ paint: 'violet' }), preview({ paint: 'violet', decal: 'stock' }), -.6), 0)
   for (const base of [{}, { paint: 'violet', body: 'wide' },

@@ -1,4 +1,4 @@
-"""Draw six original, model-specific voxel bodies; +x is nose, +y right.
+"""Draw original, model-specific voxel bodies; +x is nose, +y right.
 
 Usage: python3 tools/initial-d-cars.py [--preview /tmp/initial-d-garage.png]
 Requires NumPy and Pillow, as does the base project's tools/garage.py.
@@ -70,6 +70,26 @@ CARS = {
                   shape=[(18,16,17),(23,20,20),(37,21,21),(56,21,20),(82,21,18),(106,20,17),(116,18,15),(119,15,13)],
                   roof=[(42,21),(46,24),(52,33),(58,36),(66,36),(70,33),(77,26),(85,19)],axle=(39,98),wide=18,
                   pillars=(50,66),mirrors=81,form='kei'),
+    # Fixed-headlight coupe: straighter bonnet and more angular fastback.
+    'levin': dict(paint='f1efea',low='343942',trim='1a1d2b',start=5,end=131,
+                  shape=[(5,23,24),(22,26,26),(43,25,25),(82,25,24),(105,26,23),(127,24,22),(131,23,22)],
+                  roof=[(13,26),(19,29),(31,39),(37,43),(62,43),(67,41),(81,31),(89,24)],axle=(26,108),wide=23.5,
+                  pillars=(36,61),mirrors=78,form='fastback'),
+    # Short hatch with an almost vertical tailgate, tall roof and short overhang.
+    'ek9': dict(paint='ffda23',low='c29122',trim='242232',start=12,end=126,
+                shape=[(12,22,25),(24,26,28),(43,26,26),(76,25,24),(98,26,23),(115,25,21),(126,22,17)],
+                roof=[(14,28),(17,36),(21,42),(26,45),(57,45),(69,43),(84,32),(96,23)],axle=(29,105),wide=23.5,
+                pillars=(23,57),mirrors=76,form='hatch'),
+    # A broad-shouldered saloon: compact glasshouse, square tail and high aerofoil.
+    'evo4': dict(paint='edeff5',low='b2bbcc',trim='282d41',start=1,end=134,
+                 shape=[(1,24,24),(12,27,27),(26,29,28),(42,27,26),(82,27,25),(109,29,24),(127,27,22),(134,24,20)],
+                 roof=[(26,28),(37,37),(45,43),(51,44),(71,44),(80,39),(88,31),(96,25)],axle=(24,109),wide=25,
+                 pillars=(43,57,74),mirrors=83,form='saloon'),
+    # Long low bonnet ahead of a swept screen; raised, cropped rear deck.
+    'sxe10': dict(paint='aebdca',low='778598',trim='242c39',start=2,end=134,
+                  shape=[(2,23,25),(11,27,28),(26,28,28),(58,26,26),(83,26,24),(109,28,23),(125,26,21),(134,22,18)],
+                  roof=[(18,28),(28,36),(39,42),(48,44),(64,44),(71,41),(79,35),(90,24)],axle=(22,110),wide=24.5,
+                  pillars=(37,53,69),mirrors=78,form='saloon'),
 }
 
 def tint(paint, factor):
@@ -102,7 +122,7 @@ def car(key, p):
         for z in range(4,round(heights[x])+1):
             r=radius(x,z)
             if z in (4,5):base=trim
-            elif key=='ae86' and z<=13:base=trim
+            elif key in ('ae86','levin') and z<=13:base=trim
             elif key=='s13' and z<=15:base=low
             elif z==13 and key in ('eg6','fc3s','r32'):base=trim
             elif z<9:base=low
@@ -318,6 +338,101 @@ def car(key, p):
             for row,line in enumerate(glyph.split('/')):
                 for col,dot in enumerate(line):
                     if dot=='1':side(44+j*6+col,22-row,1,1,'313439',1)
+    if key=='levin':
+        # Carbon bonnet; keep two white shoulder rails. Inset the heat extractor.
+        for x in range(90,end):
+            z=round(heights[x])
+            band(x,z,1,19,1,'333b4c' if x<127 else '282e3c')
+            if x in (98,101,104):
+                band(x,z,2,10,1,'101625')
+        band(end,15,1,23,7,trim)
+        band(end,8,1,16,5,'0b1121')
+        band(end,9,1,12,2,'627080')
+        band(start,15,1,24,6,trim)
+        band(start+1,25,6,22,2,trim)
+        for y in (9,39):
+            box(end,y,16,1,14,5,'899caa')
+            box(end,y+1,17,1,12,3,'eee7c3')
+            box(end,y+6,17,1,1,3,'899caa')
+            box(end,y,13,1,14,1,'ec9b3b')
+            box(start,y,16,1,14,4,'bf3b45')
+            box(start,y,19,1,14,1,'e75049')
+        for sign in (-1,1):
+            side(8,14,120,1,trim,sign)
+            side(49,8,33,2,'515c70',sign)
+    if key=='ek9':
+        v[18:,:,end]=0
+        band(12,40,9,23,3,paint)
+        band(12,40,2,15,1,'ce3842')
+        band(start,15,1,23,7,tint(paint,.91))
+        band(start,19,1,5,1,trim)
+        band(end,14,1,9,4,trim)
+        band(end,10,1,14,3,'151b2b')
+        band(end,15,1,1,2,'f2422d')
+        band(end-4,4,5,23,2,trim)
+        for y in (9,45):
+            box(start,y,17,2,8,10,'c9444e')
+            box(start,y,20,1,8,3,'e2ded3')
+            box(start,y,24,1,8,2,'e75049')
+        for y in (10,40):
+            for x in range(end-7,end):
+                z=round(heights[x])
+                box(x,y,z,1,x-end+9,1,'cfdfd9')
+            box(end,y,14,1,12,4,'899caa')
+            box(end,y+1,15,1,10,2,'efecd5')
+        for sign in (-1,1):
+            side(44,6,47,3,paint,sign,1)
+            side(44,9,46,1,trim,sign)
+            for x in (47,51,55):
+                side(x,11,2,3,'d73532',sign,1)
+    if key in ('evo4','sxe10'):
+        for sign in (-1,1):
+            for x in ((38,60,87) if key=='evo4' else (35,56,82)):
+                side(x,10,1,13,tint(paint,.65),sign)
+                if x<70:side(x+4,20,5,2,trim,sign)
+            side(42,6,48,2,tint(paint,.75),sign,1)
+    if key=='evo4':
+        # Two outer fins and a contrasting inset blade, above a raised boot.
+        band(3,35,11,26,2,paint)
+        band(4,37,9,20,1,trim)
+        band(3,34,2,12,1,'ce3842')
+        for y in (7,50):
+            for z in range(27,36):
+                box(8-(z-27)//2,y,z,7,5,1,paint)
+        band(end,6,1,24,9,trim)
+        band(end,7,1,10,7,'111723')
+        for z in (8,10,12):band(end,z,1,9,1,'748193')
+        for y in (14,47):
+            for j in range(-5,6):
+                for h in range(-5,6):
+                    d=j*j+h*h
+                    if d<=26:
+                        box(end,y+j,10+h,1,1,1,'e8d8ab' if d<=11 else 'a79b96' if d<20 else '454a52')
+        for x in (102,106,110):
+            band(x,round(heights[x]),2,9,1,'262d3d')
+        for y in (9,39):
+            box(start,y,16,1,14,5,'9b293b')
+            box(start,y,18,1,14,2,'e75049')
+    if key=='sxe10':
+        # Clear-lens rear housings with two inset red circles per side.
+        v[19:,:,end]=0
+        for y in (9,39):
+            box(start,y,14,1,14,8,'b6c5d2')
+            outer,inner=(4,10) if y==9 else (9,3)
+            for j in range(-3,4):
+                for h in range(-3,4):
+                    d=j*j+h*h
+                    if d<=10:box(start,y+outer+j,18+h,1,1,1,'e35356' if d<6 else '8f2a35')
+                    if d<=4:box(start,y+inner+j,17+h,1,1,1,'e75049')
+        band(end,13,1,9,6,trim)
+        for j in range(-7,8,3):
+            box(end,31+j,14,1,1,4,'8d9aab')
+        band(end,8,1,15,3,'10182b')
+        for y in (10,42):
+            for x in range(end-7,end):
+                box(x,y,round(heights[x]),1,x-end+8,1,'92a6b4')
+            box(end,y,14,1,10,4,'cfdfd9')
+            box(end,y+1,15,1,8,2,'d6e3df')
     Z,Y,X=np.ogrid[:46,:62,:136]
     for x in p['axle']:
         d=(X-x)**2+(Z-10)**2
@@ -329,9 +444,13 @@ def car(key, p):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--preview',type=Path)
-    output=parser.parse_args().preview
-    sheet=Image.new('RGBA',(3*170,len(CARS)*112),'#192536') if output else None
-    for i,(key,p) in enumerate(CARS.items()):
+    parser.add_argument('--only',nargs='+',choices=CARS,help='Regenerate selected cars only')
+    args=parser.parse_args()
+    output=args.preview
+    selected=args.only or CARS
+    sheet=Image.new('RGBA',(3*170,len(selected)*112),'#192536') if output else None
+    for i,key in enumerate(selected):
+        p=CARS[key]
         body=car(key,p)
         save(body,'vehicle-'+key)
         if sheet is not None:
