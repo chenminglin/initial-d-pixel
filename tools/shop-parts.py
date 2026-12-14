@@ -87,20 +87,37 @@ class Model:
         return card
 
 def paint(m, opt, paints):
-    # A raised stamped hood sample, with the real paint on its lit panel.
-    c = rgb(paints.get(opt,0xffb522))
-    for z in range(6,12):
-        inset= max(0,z-9)
-        m.block(45+inset,17+inset,z,42-2*inset,30-2*inset,1,shade(c,.72+(z-6)*.056))
-    m.box(49,20,12,31,24,1,c)
-    m.box(49,20,13,26,2,1,shade(c,1.37))
-    m.box(51,22,13,1,18,1,shade(c,1.21))
-    m.box(75,41,13,7,2,1,shade(c,.7))
-    if opt=='livery':
-        for y in range(21,41):
-            x=48+(y-20)//2
-            m.box(x+7,y,13,6,1,1,'eff4ef')
-            m.box(x+11,y,13,3,1,1,'252d3f')
+    # An uncapped aerosol can: rolled base, colored sleeve, shoulder and nozzle.
+    # Light bands sculpt the round can without antialiasing the pixel edges.
+    pigment = rgb(paints.get(opt, 0xffb522))
+    dx, dy = m.x-67, m.y-30
+    r2 = dx*dx + dy*dy
+    lit = (dx-dy*.83)/10
+    for z, rad in [(2,8), (3,10), (4,10), *[(i,10) for i in range(5,29)],
+                   (29,10), (30,9), (31,8), (32,7), (33,5), (34,4)]:
+        if z <= 4 or z >= 29:
+            base = '8193a9'
+        elif z in (7,8,25,26,27):
+            base = 'd9e5eb'
+        else:
+            base = pigment
+        for threshold, multiplier in [(-2,.64),(-.4,.83),(.08,1.0),(.51,1.26),(.73,1.43),(1,.91)]:
+            part = (m.z==z) & (r2<=rad*rad) & (lit>=threshold)
+            m.v[part] = color(shade(base,multiplier))
+    # A small technical mark on the sleeve facing the player.
+    # The two-tone band identifies the special livery without renaming it.
+    front = (r2>=72)&(r2<=100)&(dx+dy>=12)
+    if opt == 'livery':
+        stripe = np.abs(m.z-16 - (dx-dy)*.54)
+        m.v[front & (stripe<4.5)] = color('e3e8eb')
+        m.v[front & (stripe<1.65)] = color('253147')
+    else:
+        m.v[front & (m.z>=11)&(m.z<=12)&(np.abs(dx-dy)<7)] = color(shade(pigment,.48))
+    m.box(64,27,34,7,7,4,'cbd9e6')
+    m.box(64,27,37,7,7,1,'effafe')
+    m.box(70,28,35,1,5,2,'7b8ca3')
+    m.box(66,33,35,3,1,2,'374a65')
+    m.box(67,33,36,1,1,1,'18253a')
 
 def rims(m, opt, alloys, tire=False):
     # Starting shape and spoke mask use the same wheel stack as the racers.
