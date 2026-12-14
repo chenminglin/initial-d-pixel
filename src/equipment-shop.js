@@ -110,6 +110,7 @@ export class EquipmentShop {
       card.hidden = item.category !== this.category || (slot !== 'all' && item.slot !== slot)
     }
     this.list.scrollTop = 0
+    delete this.message.dataset.feedback
     this.message.textContent = guidance
   }
 
@@ -141,6 +142,12 @@ export class EquipmentShop {
       owned: '已拥有' + item.name + '，无需重复购买。',
       insufficient: '车库积分不足，参加比赛赚取更多积分。',
     }
+    // Reset the visual cue without changing live-region text or buy behavior.
+    if (this.message.dataset.feedback === 'purchased') {
+      delete this.message.dataset.feedback
+      if (status === 'purchased') void this.message.offsetWidth
+    }
+    if (status === 'purchased') this.message.dataset.feedback = status
     this.message.textContent = messages[status] || '没有购买成功，请重试。'
     // The purchased button is now disabled. Keep keyboard users in this scroll region.
     this.list.focus({ preventScroll: true })

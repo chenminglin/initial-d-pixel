@@ -32,7 +32,7 @@ await build({
   format: 'iife',
   outfile: dir + '/app.js',
 })
-const styleFiles = ['style.css', 'arcade-home.css', 'arcade-garage.css', 'arcade-race.css', 'arcade-tuning.css', 'arcade-audio.css', 'arcade-shop.css']
+const styleFiles = ['style.css', 'arcade-home.css', 'arcade-garage.css', 'arcade-race.css', 'arcade-tuning.css', 'arcade-audio.css', 'arcade-shop.css', 'arcade-night-run.css']
 const styles = await Promise.all(styleFiles.map((file) => readFile('src/' + file, 'utf8')))
 const css = await transform(styles.join('\n'), {
   loader: 'css',

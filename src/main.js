@@ -357,31 +357,44 @@ function hud() {
   text('drift', r.drifting ? '漂移中' : '漂移')
   const result = r.last && r.time - r.last.time < 1.15
   const countdown = remaining > 0 || r.time < 0.8
-  $('signal').className = countdown ? 'count' : ''
-  text('signal', countdown ? (remaining > 0 ? Math.ceil(remaining) : 'GO!') : result ? r.last.grade : '')
-  $('signal').style.color = result && r.last.grade === 'MISS' ? '#ff706a' : '#ffdc4b'
-  text('combo', result ? (r.combo > 1 ? r.combo + ' COMBO' : r.last.hint) : '')
+  const signal = $('signal')
+  const count = Math.ceil(remaining)
+  let feedback = countdown
+    ? count > 0 ? (count % 2 ? 'count-odd' : 'count-even') : 'go'
+    : result ? r.last.grade === 'PERFECT' ? 'perfect' : 'drift' : ''
+  let cue = countdown ? (count > 0 ? count : 'GO!') : result ? r.last.grade : ''
+  let cueColor = result && r.last.grade === 'MISS' ? '#ff706a' : '#ffdc4b'
+  let combo = result ? (r.combo > 1 ? r.combo + ' COMBO' : r.last.hint) : ''
   if (!countdown && r.impact > 0.36) {
-    text('signal', '擦墙！')
-    text('combo', '转向回正')
-    $('signal').style.color = '#ff8560'
+    feedback = 'impact'
+    cue = '擦墙！'
+    combo = '转向回正'
+    cueColor = '#ff8560'
   } else if (!countdown && r.nitro > 0 && !result) {
-    text('signal', 'NITRO')
-    $('signal').style.color = '#65faff'
+    feedback = 'boost'
+    cue = 'NITRO'
+    cueColor = '#65faff'
   } else if (!countdown && !result && r.lastDrift && r.time - r.lastDrift.time < 0.65) {
-    text('signal', '漂移小喷')
-    $('signal').style.color = '#65faff'
+    feedback = 'boost'
+    cue = '漂移小喷'
+    cueColor = '#65faff'
   }
   if (!countdown && r.impact < 0.36 && r.pickup && r.time - r.pickup.time < 0.78) {
     const reward = rewards[r.pickup.kind]
-    text('signal', reward.name)
-    text('combo', '')
-    $('signal').style.color = reward.edge
+    feedback = 'pickup'
+    cue = reward.name
+    combo = ''
+    cueColor = reward.edge
     if (!r.pickup.played) {
       sound.pickup(r.pickup.kind)
       r.pickup.played = true
     }
   }
+  signal.classList.toggle('count', countdown)
+  if (signal.dataset.feedback !== feedback) signal.dataset.feedback = feedback
+  if (signal.style.getPropertyValue('--cue-color') !== cueColor) signal.style.setProperty('--cue-color', cueColor)
+  text('signal', cue)
+  text('combo', combo)
   if (r.last !== lastJudged) {
     lastJudged = r.last
     const f = r.last.grade === 'MISS' ? 125 : r.last.grade === 'PERFECT' ? 988 : 659
