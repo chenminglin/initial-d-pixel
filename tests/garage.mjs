@@ -18,6 +18,45 @@ const unlockedGarage = async page => page.addInitScript(() => {
     },
   }
 })
+async function checkCardInStrip(page, selector = '[aria-pressed="true"]') {
+  const visible = await page.locator('#garage-roster').evaluate((strip, selector) => {
+    const area = strip.getBoundingClientRect()
+    const card = strip.querySelector(selector).getBoundingClientRect()
+    return card.left >= area.left - 1 && card.right <= area.right + 1
+  }, selector)
+  assert.ok(visible, 'the requested driver card must be fully inside the horizontal strip')
+}
+
+async function checkDriverSwipe(page) {
+  const strip = page.locator('#garage-roster')
+  const preview = page.locator('#garage-preview')
+  const before = await preview.boundingBox()
+  const box = await strip.boundingBox()
+  const initial = await strip.evaluate(el => ({
+    selected: el.querySelector('[aria-pressed="true"]').dataset.vehicle,
+    horizontal: el.scrollWidth > el.clientWidth,
+    overflow: el.scrollHeight - el.clientHeight,
+  }))
+  assert.ok(initial.horizontal && initial.overflow <= 1, 'one horizontal row without vertical scrolling')
+  assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height + 1)
+  assert.ok(before.y >= 0 && before.y + before.height <= page.viewportSize().height + 1)
+  const session = await page.context().newCDPSession(page)
+  const move = (type, fraction) => session.send('Input.dispatchTouchEvent', {
+    type, touchPoints: fraction == null ? [] : [{ x: box.x + box.width * fraction, y: box.y + box.height / 2 }],
+  })
+  await move('touchStart', .85)
+  for (const fraction of [.72, .6, .45, .3, .15]) await move('touchMove', fraction)
+  await move('touchEnd')
+  await session.detach()
+  await page.waitForFunction(() => document.getElementById('garage-roster').scrollLeft > 20)
+  // Reach the far edge without locator.tap auto-scrolling its ancestors.
+  await strip.evaluate(el => { el.scrollLeft = el.scrollWidth })
+  await checkCardInStrip(page, '[data-vehicle="sxe10"]')
+  assert.equal(await strip.locator('[aria-pressed="true"]').getAttribute('data-vehicle'), initial.selected)
+  const after = await preview.boundingBox()
+  assert.ok(Math.abs(after.y - before.y) < 1 && Math.abs(after.x - before.x) < 1, 'swiping must not move the preview')
+}
+
 async function checkSelectionPoster(page, minFace, minThumb) {
   const poster = await page.locator('.garage-showcase').evaluate(root => {
     const box = selector => {
@@ -111,6 +150,7 @@ try {
   const ratings = new Set()
   for (const id of ids) {
     assert.equal(await selected(), id)
+    await checkCardInStrip(page)
     assert.equal(await page.locator('#garage-portrait').getAttribute('src'), './art/drivers/' + id + '.png')
     await page.waitForFunction(() => {
       const image = document.querySelector('#garage-portrait')
@@ -132,6 +172,13 @@ try {
   assert.equal(await selected(), 'ae86')
   await page.keyboard.press('End')
   assert.equal(await selected(), 'sxe10')
+  await checkCardInStrip(page)
+  await page.keyboard.press('Home')
+  assert.equal(await selected(), 'ae86')
+  await checkCardInStrip(page)
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await selected(), 'sxe10')
+  await checkCardInStrip(page)
   await page.keyboard.press('Escape')
   assert.equal(await step(), 'course')
   await page.keyboard.press('Escape')
@@ -157,7 +204,7 @@ try {
   await page.close()
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 740, height: 360 }]) {
-    const mobile = await browser.newPage({ viewport, isMobile: true, hasTouch: true, offline: true })
+    const mobile = await browser.newPage({ viewport, isMobile: true, hasTouch: true, offline: true, reducedMotion: 'reduce' })
     const failures = []
     mobile.on('pageerror', (error) => failures.push(error.message))
     await unlockedGarage(mobile)
@@ -167,6 +214,7 @@ try {
     await mobile.locator('#garage-next').tap()
     if (viewport.width === 390) await mobile.screenshot({ path: 'checks/garage-course-outlines.png' })
     await mobile.locator('#garage-next').tap()
+    await checkDriverSwipe(mobile)
     await checkSelectionPoster(mobile, viewport.width === 390 ? 138 : 112, viewport.width === 390 ? 46 : 40)
     if (viewport.width === 740) {
       const first = await mobile.locator('.garage-car').first().boundingBox()
@@ -178,6 +226,7 @@ try {
     assert.equal(await mobile.locator('.garage-car:visible').count(), ids.length)
     assert.equal(await mobile.locator('#garage-portrait').getAttribute('src'), './art/drivers/sxe10.png')
     await mobile.locator('#garage-slot-rival').tap()
+    await checkCardInStrip(mobile)
     await mobile.locator('.garage-car[data-vehicle="sxe10"]').tap()
     assert.equal(await mobile.locator('#garage-slot-player').getAttribute('data-vehicle'), 'fd3s')
     assert.equal(await mobile.locator('#garage-slot-rival').getAttribute('data-vehicle'), 'sxe10')

@@ -155,6 +155,7 @@ export class Garage {
       const portrait = document.createElement('img')
       portrait.className = 'garage-car-portrait'
       portrait.alt = ''
+      portrait.draggable = false
       portrait.width = portrait.height = 128
       portrait.decoding = 'async'
       portrait.src = portraitPath(vehicle.id)
@@ -232,7 +233,7 @@ export class Garage {
     if (this.root.hidden) return
     if (this.step === 'shop') {
       this.showStep(this.shopFrom || 'mode')
-      this.shopButton?.focus()
+      this.shopButton?.focus({ preventScroll: true })
     } else if (this.step === 'tuning') this.returnFromTune()
     else if (this.step === 'mode') this.onBack()
     else this.showStep(this.step === 'drivers' && this.courses.length ? 'course' : 'mode')
@@ -261,6 +262,7 @@ export class Garage {
     const focus = target || this.back
     focus.focus({ preventScroll: true })
     if (!drivers) return
+    this.revealSelection()
     this.facing = -0.65
     this.lastDraw = 0
     this.draw()
@@ -283,7 +285,7 @@ export class Garage {
     if (this.step !== 'tuning') return
     this.workshop?.close()
     this.showStep('drivers')
-    this.tuneButton?.focus()
+    this.tuneButton?.focus({ preventScroll: true })
   }
   stopPreview() {
     if (this.frame) cancelAnimationFrame(this.frame)
@@ -304,9 +306,20 @@ export class Garage {
       this.match[this.active] = id
       this.renderMatch()
       if (notify) this.onSelect(this.match.player, this.match.rival, this.mode)
-    }
-    if (focus) this.buttons[this.selection].focus()
+    } else this.revealSelection()
+    if (focus) this.buttons[this.selection].focus({ preventScroll: true })
     return true
+  }
+  // Only move the strip. Scrolling the document or a parent panel here
+  // would push the vehicle poster off screen on short phones.
+  revealSelection() {
+    const button = this.buttons[this.selection]
+    if (!button || !this.roster.clientWidth) return
+    const card = button.getBoundingClientRect()
+    const left = this.roster.getBoundingClientRect().left + this.roster.clientLeft
+    const right = left + this.roster.clientWidth
+    if (card.left < left) this.roster.scrollLeft -= Math.ceil(left - card.left) + 4
+    else if (card.right > right) this.roster.scrollLeft += Math.ceil(card.right - right) + 4
   }
   renderMatch() {
     if (!this.match) return
@@ -369,7 +382,10 @@ export class Garage {
       button.tabIndex = n === index ? 0 : -1
     })
     this.facing = -0.65
-    if (!this.root.hidden && this.step === 'drivers') this.draw()
+    if (!this.root.hidden && this.step === 'drivers') {
+      this.revealSelection()
+      this.draw()
+    }
   }
   animate(time) {
     this.frame = 0
@@ -408,7 +424,8 @@ export class Garage {
       const current = cards.findIndex(card => card.getAttribute('aria-pressed') === 'true')
       const next = key === 'Home' ? 0 : key === 'End' ? cards.length - 1 :
         (current + (key === 'ArrowLeft' ? -1 : 1) + cards.length) % cards.length
-      cards[next].focus()
+      // Driver clicks focus the chosen card themselves, without scrolling its ancestors.
+      if (this.step !== 'drivers') cards[next].focus()
       cards[next].click()
     } else if (key === 'Enter' || key === ' ') {
       // Confirm from the roster; preserve native activation for the footer and back.

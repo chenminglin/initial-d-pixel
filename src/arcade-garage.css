@@ -471,8 +471,41 @@
   font-weight: 700;
   margin-top: 4px;
 }
-#garage[data-step='drivers'] .garage-roster { gap: 7px; margin: 8px 0 12px; }
+/* A single, native horizontal scroll area. Never steal the garage's
+   vertical scroll or resize the poster when a different card is picked. */
+#garage[data-step='drivers'] [data-garage-step='drivers']:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  min-width: 0;
+}
+#garage[data-step='drivers'] .garage-roster {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(121px, 15%, 150px);
+  grid-template-rows: minmax(146px,auto);
+  min-width: 0;
+  gap: 7px;
+  margin: 6px 0;
+  padding: 3px 0 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--seat) #1b3347;
+  scrollbar-width: thin;
+}
+#garage[data-step='drivers'] .garage-roster,
+#garage[data-step='drivers'] .garage-roster * { touch-action: pan-x pan-y; }
+#garage[data-step='drivers'] .garage-roster img { -webkit-user-drag: none; pointer-events: none; }
+#garage[data-step='drivers'] .garage-roster::-webkit-scrollbar { height: 5px; }
+#garage[data-step='drivers'] .garage-roster::-webkit-scrollbar-track { background: #1b3347; }
+#garage[data-step='drivers'] .garage-roster::-webkit-scrollbar-thumb { background: var(--seat); }
+#garage[data-step='drivers'] .garage-car:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
 #garage[data-step='drivers'] .garage-car {
+  scroll-margin-block: 0;
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0,1fr);
@@ -538,7 +571,6 @@
 }
 #garage[data-step='drivers'] .garage-car-condition { margin-top: 3px; font-size: 11px; line-height: 1.35; }
 @media (min-width: 621px) and (max-width: 815px) {
-  #garage[data-step='drivers'] .garage-roster { grid-template-columns: repeat(4,minmax(0,1fr)); }
   #garage .garage-showcase .garage-detail { padding-inline: 11px; }
 }
 @media (max-width: 620px) {
@@ -552,7 +584,12 @@
   #garage[data-step='drivers'] .garage-match button b { font-size: 16px; }
   #garage[data-step='drivers'] .garage-match button strong { grid-column: 1 / -1; font-size: 12px; }
   #garage[data-step='drivers'] .garage-match i { font-size: 15px; }
-  #garage[data-step='drivers'] .garage-showcase { display: block; }
+  /* Keep the roster immediately below the artwork on phones; a long
+     model name or description can wrap below without displacing either. */
+  #garage[data-step='drivers'] .garage-showcase { display: contents; }
+  #garage[data-step='drivers'] .garage-showcase .garage-detail { grid-row: 4; }
+  #garage[data-step='drivers'] .garage-showcase .garage-stage { grid-row: 2; }
+  #garage[data-step='drivers'] .garage-match { grid-row: 1; }
   #garage .garage-showcase .garage-stage { min-height: 0; height: clamp(145px,46vw,228px); }
   #garage .garage-showcase .garage-hero-code { font-size: clamp(37px,12.5vw,68px); }
   #garage .garage-showcase .garage-driver-plate { font-size: 14px; padding-inline: 7px 15px; bottom: 8px; }
@@ -570,7 +607,13 @@
   #garage .garage-showcase #garage-name { grid-area: model; font-size: clamp(16px,4.4vw,21px); margin: 0; }
   #garage .garage-showcase #garage-desc { font-size: 12px; margin-top: 5px; }
   #garage[data-step='drivers'] .garage-car-portrait { width: 48px; height: 48px; }
-  #garage[data-step='drivers'] .garage-roster { gap: 6px; }
+  #garage[data-step='drivers'] .garage-roster {
+    grid-row: 3;
+    grid-auto-columns: clamp(112px, 36%, 138px);
+    grid-template-rows: minmax(138px,auto);
+    gap: 6px;
+    margin: 4px 0;
+  }
   #garage[data-step='drivers'] .garage-car { padding: 6px; }
 }
 @media (max-width: 349px) {
@@ -603,19 +646,19 @@
 @keyframes garage-enter-a { from { transform: translateX(-9%); opacity: .6; } to { transform: none; opacity: 1; } }
 @keyframes garage-enter-b { from { transform: translateX(-9%); opacity: .6; } to { transform: none; opacity: 1; } }
 
-/* Short phones: put the roster at the same starting line as the poster.
-   The whole garage still pans vertically; no competing scroll areas. */
-@media (orientation: landscape) and (max-height: 440px) and (min-width: 540px) {
+/* Short phones: put the rail next to the poster, not below the fold. */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 540px) {
   #garage[data-step='drivers'] [data-garage-step='drivers']:not([hidden]) {
     display: grid;
     grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-rows: auto auto auto auto;
     column-gap: 9px;
     align-items: start;
   }
   #garage[data-step='drivers'] .garage-match { grid-column: 1 / -1; }
   #garage[data-step='drivers'] .garage-showcase {
     grid-column: 1;
+    grid-row: 2 / 5;
     display: block;
     min-width: 0;
   }
@@ -634,13 +677,14 @@
   #garage .garage-showcase #garage-team { grid-area: team; }
   #garage .garage-showcase .garage-meta { grid-area: drive; }
   #garage .garage-showcase #garage-name { grid-area: model; font-size: 16px; margin: 3px 0 0; }
-  #garage[data-step='drivers'] .garage-instruction { grid-column: 1; }
+  #garage[data-step='drivers'] .garage-instruction { grid-column: 2; margin-top: 4px; }
   #garage[data-step='drivers'] .garage-roster {
     grid-column: 2;
-    grid-row: 2 / 6;
-    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    grid-row: 2;
+    grid-auto-columns: clamp(111px, 36%, 143px);
+    grid-template-rows: minmax(128px,auto);
     gap: 5px;
-    margin: 0 0 8px;
+    margin: 0;
   }
   #garage[data-step='drivers'] .garage-car { padding: 5px; }
   #garage[data-step='drivers'] .garage-car-portrait { width: 43px; height: 43px; }
