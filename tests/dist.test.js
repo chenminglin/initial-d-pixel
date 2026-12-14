@@ -4,7 +4,7 @@ import test from 'node:test'
 
 test('one entry, packaged assets only, external classic JS', async () => {
   const root = new URL('../dist-minitool/', import.meta.url)
-  const files = await readdir(root, { recursive: true })
+  const files = (await readdir(root, { recursive: true })).map((f) => f.replace(/\\/g, '/'))
   assert.deepEqual(
     files.filter((f) => f.endsWith('.html')),
     ['index.html'],

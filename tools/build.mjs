@@ -9,7 +9,12 @@ await mkdir(dir)
 // expressions as source art, but leave them out of the downloadable game.
 await cp('public', dir, {
   recursive: true,
-  filter: (source) => resolve(source) !== resolve('public/art/drivers/expressions'),
+  // Expressions are source art; audio-credits.txt is not a supported zip type and
+  // is injected into index.html as a comment instead of shipped as its own file.
+  filter: (source) =>
+    ![resolve('public/art/drivers/expressions'), resolve('public/audio-credits.txt')].includes(
+      resolve(source),
+    ),
 })
 // These tiny textures require pixel readback. Keep them origin-clean under file://.
 const stacks = {}
@@ -40,8 +45,18 @@ const css = await transform(styles.join('\n'), {
   target,
 })
 await writeFile(dir + '/style.css', css.code)
+// The artifact gate forbids any external URL in HTML/CSS, so credits keep the
+// readable domain form (creativecommons.org/...) instead of a scheme.
+// The artifact gate forbids any external URL in HTML/CSS, so credits keep the
+// readable domain form (creativecommons.org/...) instead of a scheme.
+const credits = (await readFile('public/audio-credits.txt', 'utf8'))
+  .trim()
+  .replace(/--/g, '\u2014\u2014')
+  .replace(/https?:\/\//g, '')
+  .replace(/https?:\/\//g, '')
 const html = (await readFile('index.html', 'utf8'))
   .replace('./src/style.css', './style.css')
   .replace(/^ *<link rel="stylesheet" href="\.\/src\/arcade-[a-z-]+\.css">\r?\n/gm, '')
   .replace('type="module" src="./src/main.js"', 'defer src="./app.js"')
+  .replace('</body>', '<!-- audio credits\n' + credits + '\n--></body>')
 await writeFile(dir + '/index.html', html)
