@@ -4,6 +4,7 @@ __pycache__/
 
 # 构建产物
 dist-minitool/
+dist/
 
 # 测试截图（playwright 生成）
 checks/
