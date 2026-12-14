@@ -37,12 +37,13 @@ async function checkDriverSwipe(page) {
     horizontal: el.scrollWidth > el.clientWidth,
     overflow: el.scrollHeight - el.clientHeight,
   }))
-  assert.ok(initial.horizontal && initial.overflow <= 1, 'one horizontal row without vertical scrolling')
-  assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height + 1)
+  assert.ok(initial.horizontal && initial.overflow <= 1, 'horizontal rail without vertical scrolling')
+  const footer = await page.locator('.garage-footer').boundingBox()
+  assert.ok(box.y >= 0 && box.y + box.height <= footer.y + 1, 'both rows clear the action bar')
   assert.ok(before.y >= 0 && before.y + before.height <= page.viewportSize().height + 1)
   const session = await page.context().newCDPSession(page)
   const move = (type, fraction) => session.send('Input.dispatchTouchEvent', {
-    type, touchPoints: fraction == null ? [] : [{ x: box.x + box.width * fraction, y: box.y + box.height / 2 }],
+    type, touchPoints: fraction == null ? [] : [{ x: box.x + box.width * fraction, y: box.y + box.height * .75 }],
   })
   await move('touchStart', .85)
   for (const fraction of [.72, .6, .45, .3, .15]) await move('touchMove', fraction)
@@ -57,7 +58,30 @@ async function checkDriverSwipe(page) {
   assert.ok(Math.abs(after.y - before.y) < 1 && Math.abs(after.x - before.x) < 1, 'swiping must not move the preview')
 }
 
+async function checkTwoRows(page) {
+  const geometry = await page.locator('#garage-roster').evaluate(rail => {
+    const cards = [...rail.children]
+    return {
+      rows: new Set(cards.map(card => card.offsetTop)).size,
+      columns: new Set(cards.map(card => card.offsetLeft)).size,
+      paired: cards.every((card, i) => i % 2 === 0 || (card.offsetLeft === cards[i-1].offsetLeft &&
+        card.offsetTop >= cards[i-1].offsetTop + cards[i-1].offsetHeight)),
+      overflow: rail.scrollHeight - rail.clientHeight,
+      conditionsFit: cards.every(card => {
+        const condition = card.querySelector('.garage-car-condition')
+        return condition.hidden || (condition.getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom &&
+          condition.scrollWidth <= condition.clientWidth + 1)
+      }),
+    }
+  })
+  assert.equal(geometry.rows, 2)
+  assert.equal(geometry.columns, ids.length / 2)
+  assert.ok(geometry.paired && geometry.overflow <= 1 && geometry.conditionsFit)
+  assert.equal(await page.locator('.garage-car-top > span, #garage-index').count(), 0)
+}
+
 async function checkSelectionPoster(page, minFace, minThumb) {
+  await checkTwoRows(page)
   const poster = await page.locator('.garage-showcase').evaluate(root => {
     const box = selector => {
       const r = root.querySelector(selector).getBoundingClientRect()
@@ -91,6 +115,7 @@ try {
   await fresh.locator('#garage-next').click()
   await fresh.locator('#garage-next').click()
   assert.deepEqual(await fresh.locator('.garage-car:enabled').evaluateAll(list => list.map(el => el.dataset.vehicle)), ['ae86', 'fc3s', 'fd3s', 's13'])
+  await checkTwoRows(fresh)
   assert.equal(await fresh.locator('.garage-car[data-locked="true"]').count(), ids.length - 4)
   assert.match(await fresh.locator('.garage-car[data-vehicle="eg6"]').innerText(), /首次完赛/)
   assert.match(await fresh.locator('#garage-unlock-info').innerText(), /4 \/ 16 辆/)
@@ -146,12 +171,17 @@ try {
     return thumbs.length === count && thumbs.every((img) => img.complete && img.naturalWidth === 128)
   }, ids.length)
   assert.equal(new Set(await page.locator('.garage-car-portrait').evaluateAll((images) => images.map(({ src }) => src))).size, ids.length)
+  assert.equal(await page.locator('.garage-car[aria-pressed="true"]:focus').count(), 1)
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await selected(), 'fc3s')
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await selected(), 'ae86')
   const fingerprints = new Set()
   const ratings = new Set()
   for (const id of ids) {
     assert.equal(await selected(), id)
     await checkCardInStrip(page)
-    assert.equal(await page.locator('#garage-portrait').getAttribute('src'), './art/drivers/' + id + '.png')
+    assert.equal(await page.locator('#garage-portrait').getAttribute('src'), './art/drivers/' + id + '.png' + (ids.slice(-4).includes(id) ? '?v=7' : ''))
     await page.waitForFunction(() => {
       const image = document.querySelector('#garage-portrait')
       return image.complete && image.naturalWidth === 128
@@ -203,7 +233,7 @@ try {
   assert.deepEqual(errors, [])
   await page.close()
 
-  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 740, height: 360 }]) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 390, height: 740 }, { width: 320, height: 568 }, { width: 740, height: 360 }]) {
     const mobile = await browser.newPage({ viewport, isMobile: true, hasTouch: true, offline: true, reducedMotion: 'reduce' })
     const failures = []
     mobile.on('pageerror', (error) => failures.push(error.message))
@@ -216,15 +246,10 @@ try {
     await mobile.locator('#garage-next').tap()
     await checkDriverSwipe(mobile)
     await checkSelectionPoster(mobile, viewport.width === 390 ? 138 : 112, viewport.width === 390 ? 46 : 40)
-    if (viewport.width === 740) {
-      const first = await mobile.locator('.garage-car').first().boundingBox()
-      const footer = await mobile.locator('.garage-footer').boundingBox()
-      assert.ok(first.y + first.height <= footer.y, 'first row is visible above the landscape footer')
-    }
     await mobile.locator('.garage-car[data-vehicle="sxe10"]').tap()
     assert.equal(await mobile.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle'), 'sxe10')
     assert.equal(await mobile.locator('.garage-car:visible').count(), ids.length)
-    assert.equal(await mobile.locator('#garage-portrait').getAttribute('src'), './art/drivers/sxe10.png')
+    assert.equal(await mobile.locator('#garage-portrait').getAttribute('src'), './art/drivers/sxe10.png?v=7')
     await mobile.locator('#garage-slot-rival').tap()
     await checkCardInStrip(mobile)
     await mobile.locator('.garage-car[data-vehicle="sxe10"]').tap()

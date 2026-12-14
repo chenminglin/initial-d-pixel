@@ -44,3 +44,28 @@ test('hidden driver rail or missing selection leaves the scroll position alone',
   Garage.prototype.revealSelection.call(garage)
   assert.equal(garage.roster.scrollLeft, 180)
 })
+
+test('up and down stay within a column, skip locked cards and never move a parent', () => {
+  const garage = {
+    root: { hidden: false }, step: 'drivers', selection: 2,
+    roster: { contains: () => true },
+    buttons: Array.from({ length: 4 }, (_, i) => ({ click() { garage.selection = i } })),
+  }
+  const press = key => {
+    let stopped = false, prevented = false
+    Garage.prototype.keydown.call(garage, {
+      key, stopPropagation() { stopped = true }, preventDefault() { prevented = true },
+    })
+    assert.ok(stopped && prevented)
+  }
+  press('ArrowUp')
+  assert.equal(garage.selection, 2)
+  garage.buttons[3].disabled = true
+  press('ArrowDown')
+  assert.equal(garage.selection, 2)
+  garage.buttons[3].disabled = false
+  press('ArrowDown')
+  assert.equal(garage.selection, 3)
+  press('ArrowUp')
+  assert.equal(garage.selection, 2)
+})

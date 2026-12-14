@@ -911,7 +911,6 @@ nav #pause .ui-icon { width: 19px; height: 19px; }
   background: #08152c;
   box-shadow: 0 18px #08152c;
 }
-#garage .garage-car { scroll-margin-bottom: 70px; }
 #garage .garage-steps {
   display: flex;
   gap: clamp(9px, 3vw, 36px);
@@ -1117,7 +1116,6 @@ nav #pause .ui-icon { width: 19px; height: 19px; }
   color: #c7dcf7;
   font-size: 12px;
 }
-#garage .garage-car { scroll-margin-top: 70px; }
 #garage .garage-car[data-slot] .garage-car-top::before {
   order: 1;
   color: #ffda4a;
@@ -1178,7 +1176,6 @@ nav #pause .ui-icon { width: 19px; height: 19px; }
   font: bold 11px monospace;
   letter-spacing: .11em;
 }
-#garage #garage-index { color: #ffdc58; }
 #garage .garage-platform {
   position: absolute;
   top: 57%;

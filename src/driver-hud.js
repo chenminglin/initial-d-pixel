@@ -3,10 +3,10 @@ const expressions = ['neutral', 'drift', 'cheer', 'shock']
 const recent = (event, time, seconds) =>
   !!event && Number.isFinite(event.time) && time >= event.time && time - event.time <= seconds
 const modelId = (vehicle) => vehicle && /^[a-z0-9]+$/i.test(vehicle.id) ? vehicle.id : ''
-const versionByDriver = { ae86: 6 }
+const versionByDriver = { ae86: 6, levin: 6, ek9: 6, evo4: 6, sxe10: 6 }
 const portraitPath = (id, state) => './art/drivers/racing/' + id + '-' + state + '.png?v=' +
   (versionByDriver[id] || 5)
-const fallbackPath = (id) => './art/drivers/' + id + '.png'
+const fallbackPath = (id) => './art/drivers/' + id + '.png' + (versionByDriver[id] ? '?v=' + versionByDriver[id] : '')
 
 function card(el) {
   return {

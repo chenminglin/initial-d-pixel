@@ -2,8 +2,8 @@ import { rivalVehicleFor } from './vehicles.js'
 import { canPickVehicle, unlockCondition, vehicleUnlocked } from './vehicle-unlocks.js'
 
 const byId = (id) => document.getElementById(id)
-const pad = (n) => (n < 10 ? '0' : '') + n
-const portraitPath = (id) => './art/drivers/' + id + '.png'
+const revisedPortraits = new Set(['levin', 'ek9', 'evo4', 'sxe10'])
+const portraitPath = (id) => './art/drivers/' + id + '.png' + (revisedPortraits.has(id) ? '?v=7' : '')
 const svgNS = 'http://www.w3.org/2000/svg'
 
 function courseIcon(course) {
@@ -118,7 +118,7 @@ export class Garage {
     this.driverPlate.className = 'garage-driver-plate'
     this.stage.appendChild(this.driverPlate)
     this.stage.querySelector('.garage-stage-top > span').textContent = '车库'
-    byId('garage-duel-tip').textContent = '点我方或对手切换席位，再选下方车辆。'
+    byId('garage-duel-tip').textContent = '左右滑动选车，点我方或对手切换席位。'
     byId('garage-group-tip').textContent = '选好自己的车，其他三位车手随机出战。'
     this.context = byId('garage-preview').getContext('2d')
     this.context.imageSmoothingEnabled = false
@@ -129,12 +129,12 @@ export class Garage {
     this.facing = -0.65
     this.animate = this.animate.bind(this)
     this.fields = {}
-    for (const name of ['index', 'team', 'name', 'driver', 'drive', 'desc']) {
+    for (const name of ['team', 'name', 'driver', 'drive', 'desc']) {
       this.fields[name] = byId('garage-' + name)
     }
     this.stats = [...this.root.querySelectorAll('[data-garage-stat]')]
     this.roster.textContent = ''
-    this.buttons = vehicles.map((vehicle, index) => {
+    this.buttons = vehicles.map(vehicle => {
       const button = document.createElement('button')
       button.type = 'button'
       button.className = 'garage-car'
@@ -145,9 +145,6 @@ export class Garage {
       const top = document.createElement('span')
       top.className = 'garage-car-top'
       top.setAttribute('aria-hidden', 'true')
-      const number = document.createElement('span')
-      number.textContent = pad(index + 1)
-      number.setAttribute('aria-hidden', 'true')
       const label = document.createElement('strong')
       label.textContent = vehicle.shortName || vehicle.id.toUpperCase()
       const sub = document.createElement('small')
@@ -159,7 +156,7 @@ export class Garage {
       portrait.width = portrait.height = 128
       portrait.decoding = 'async'
       portrait.src = portraitPath(vehicle.id)
-      top.append(number, portrait)
+      top.append(portrait)
       const requirement = document.createElement('span')
       requirement.className = 'garage-car-condition'
       requirement.hidden = true
@@ -350,7 +347,6 @@ export class Garage {
       this.stage.dataset.swap = this.stage.dataset.swap === 'a' ? 'b' : 'a'
     }
     this.root.style.setProperty('--garage-accent', vehicle.accent || '#ffcb2b')
-    this.fields.index.textContent = pad(index + 1) + ' / ' + pad(this.vehicles.length)
     for (const name of ['team', 'name', 'driver', 'drive', 'desc']) {
       this.fields[name].textContent = vehicle[name] || ''
     }
@@ -414,6 +410,15 @@ export class Garage {
     } else if ((this.step === 'tuning' || this.step === 'shop') && key !== 'Tab') {
       // Let native part selectors keep their keyboard behavior.
       event.stopPropagation()
+    } else if (this.step === 'drivers' && this.roster.contains(event.target) &&
+      (key === 'ArrowUp' || key === 'ArrowDown')) {
+      // Columns are consecutive pairs. Keep left/right cycling through every
+      // eligible car, even when one entire row is locked.
+      event.preventDefault()
+      event.stopPropagation()
+      const row = key === 'ArrowUp' ? 0 : 1
+      const target = this.buttons[2 * Math.floor(this.selection / 2) + row]
+      if (target && !target.disabled && target !== this.buttons[this.selection]) target.click()
     } else if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End') {
       event.preventDefault()
       event.stopPropagation()
