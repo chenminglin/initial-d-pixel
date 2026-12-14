@@ -9,7 +9,7 @@ import { driftDriver } from './drive-strategy.js'
 
 const ae86 = vehicleById('ae86')
 const stock = {
-  paint: 'stock', wheels: 'stock', body: 'stock', tip: 'stock', decal: 'stock',
+  paint: 'stock', wheels: 'stock', body: 'stock', tip: 'stock', decal: 'stock', lights: 'stock',
   engine: 'stock', gears: 'stock', tires: 'stock', chassis: 'stock', exhaust: 'stock',
 }
 const driftSetup = { gears: 'short', tires: 'drift', chassis: 'drift' }
@@ -61,7 +61,7 @@ test('stock identity and record class survive every cosmetic and sound-only part
       const setup = tuneVehicle(car, { ...visual, exhaust })
       assert.equal(setup.physics, car.physics)
       assert.equal(setup.performanceModified, false)
-      assert.deepEqual(setup.visual, { ...visual, decal: 'stock' })
+      assert.deepEqual(setup.visual, { ...visual, decal: 'stock', lights: 'stock' })
       assert.deepEqual(setup.sound, { engine: 'stock', exhaust, gears: 'stock' })
       assert.deepEqual(new Race(setup.physics).physics, car.physics)
     }
@@ -139,7 +139,7 @@ test('the mountain shop equipment makes a distinct setup without exceeding race 
     assert.ok(suspension.physics.drift > car.physics.drift && suspension.physics.speed < car.physics.speed)
     const full = tuneVehicle(car, { engine: 'sport', tires: 'touring', chassis: 'balanced', gears: 'mountain', exhaust: 'deep', body: 'ducktail', wheels: 'ice', paint: 'jade', tip: 'titanium' })
     assert.deepEqual(new Race(full.physics).physics, full.physics)
-    assert.deepEqual(full.visual, { decal: 'stock', body: 'ducktail', wheels: 'ice', paint: 'jade', tip: 'titanium' })
+    assert.deepEqual(full.visual, { decal: 'stock', lights: 'stock', body: 'ducktail', wheels: 'ice', paint: 'jade', tip: 'titanium' })
     assert.equal(full.sound.exhaust, 'deep')
     assert.equal(tuneVehicle(car, { exhaust: 'deep' }).performanceModified, false)
   }
@@ -158,7 +158,7 @@ test('new parts use real visual and racing options, and all legal combinations f
     const setup = tuneVehicle(car, { paint: 'sunset', wheels: 'white', body: 'skirt', tip: 'carbon', exhaust: 'resonant' })
     assert.equal(setup.performanceModified, false)
     assert.equal(setup.physics, car.physics)
-    assert.deepEqual(setup.visual, { decal: 'stock', paint: 'sunset', wheels: 'white', body: 'skirt', tip: 'carbon' })
+    assert.deepEqual(setup.visual, { decal: 'stock', lights: 'stock', paint: 'sunset', wheels: 'white', body: 'skirt', tip: 'carbon' })
     assert.equal(setup.sound.exhaust, 'resonant')
     const performance = tuneVehicle(car, { engine: 'response', gears: 'close', tires: 'progressive', chassis: 'lightweight' })
     assert.equal(performance.performanceModified, true)
@@ -170,6 +170,10 @@ test('new parts use real visual and racing options, and all legal combinations f
 
 test('new engine, transmission and handling parts trade pace against control as advertised', () => {
   const specs = [
+    ['engine', 'midrange', { acceleration: 2.8, speed: 0.6, drift: -1.2 }],
+    ['gears', 'hill', { acceleration: 3.2, speed: 0.3, grip: -0.8 }],
+    ['tires', 'allround', { grip: 1.2, drift: 2, speed: -0.7 }],
+    ['chassis', 'settled', { grip: 1.6, speed: 0.4, drift: -2.4 }],
     ['engine', 'linear', { acceleration: 2, drift: 0.8, speed: -0.4 }],
     ['gears', 'sprint', { acceleration: 6, drift: 0.4, speed: -1.6 }],
     ['tires', 'radial', { acceleration: -0.5, grip: 1.4, drift: 0.8 }],
@@ -204,7 +208,7 @@ test('new cosmetic and exhaust sets preserve stock performance, distinct tones a
       ['smooth', { paint: 'amber', wheels: 'mint', body: 'diffuser', tip: 'quad' }],
     ]) {
       const setup = tuneVehicle(car, { ...visual, exhaust })
-      assert.deepEqual(setup.visual, { ...visual, decal: 'stock' })
+      assert.deepEqual(setup.visual, { ...visual, decal: 'stock', lights: 'stock' })
       assert.equal(setup.performanceModified, false)
       assert.equal(setup.physics, car.physics)
       const voice = engineVoice(car.id, setup.sound)
@@ -229,7 +233,7 @@ test('decals stack independently of paint, body and exhaust; the new voices do n
       for (const [body, exhaust] of [['fog', 'metallic'], ['wide', 'dry']]) {
         const visual = { paint: 'ivory', wheels: 'stock', body, tip: 'twincenter', decal }
         const setup = tuneVehicle(car, { ...visual, exhaust })
-        assert.deepEqual(setup.visual, visual)
+        assert.deepEqual(setup.visual, { ...visual, lights: 'stock' })
         assert.equal(setup.physics, car.physics)
         assert.equal(setup.performanceModified, false)
         const voice = engineVoice(car.id, setup.sound)
@@ -248,4 +252,37 @@ test('decals stack independently of paint, body and exhaust; the new voices do n
   assert.equal(livery.visual.paint, 'livery')
   assert.equal(livery.visual.decal, 'stripe')
   assert.equal(normalizeTune(ae86.id, { ...livery.tune, decal: 'stale' }).decal, 'stock')
+})
+
+test('lamp kits stack with decals, vented hoods and tips without changing physics or engine voice', async () => {
+  const { engineVoice } = await import('../src/audio.js')
+  const { EngineAudioDrive } = await import('../src/engine-audio-drive.js')
+  for (const car of VEHICLES) {
+    const original = engineVoice(car.id)
+    for (const lights of ['warm', 'ice', 'neon', 'redtail']) {
+      for (const decal of ['bolt', 'duotone']) {
+        const visual = { paint: 'violet', wheels: 'mint', body: 'duct', tip: 'stacked', decal, lights }
+        const setup = tuneVehicle(car, visual)
+        assert.deepEqual(setup.visual, visual)
+        assert.equal(setup.physics, car.physics)
+        assert.equal(setup.performanceModified, false)
+        assert.deepEqual(engineVoice(car.id, setup.sound), original)
+      }
+    }
+    for (const exhaust of ['touring', 'raw']) {
+      const setup = tuneVehicle(car, { exhaust })
+      assert.equal(setup.physics, car.physics)
+      assert.equal(setup.performanceModified, false)
+      const voice = engineVoice(car.id, setup.sound)
+      assert.equal(voice.pull, original.pull)
+      assert.ok(exhaust === 'raw' ? voice.cutoff > original.cutoff : voice.cutoff < original.cutoff)
+    }
+    const mid = tuneVehicle(car, { engine: 'midrange', gears: 'hill' })
+    assert.ok(engineVoice(car.id, mid.sound).pull > original.pull)
+    const hill = new EngineAudioDrive(car.id, mid.sound.gears)
+    const standard = new EngineAudioDrive(car.id)
+    assert.equal(hill.limits[0], standard.limits[0])
+    assert.ok(hill.limits[3] - hill.limits[2] < standard.limits[3] - standard.limits[2])
+    assert.equal(hill.limits.at(-1), standard.limits.at(-1))
+  }
 })

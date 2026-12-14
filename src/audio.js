@@ -15,9 +15,12 @@ const engineMods = new Map([
   ['response', { base: 3, pull: 1.04, cutoff: 1.23, bite: 0.045 }],
   ['torque', { base: -3, pull: 0.94, cutoff: 0.88, bite: 0.07 }],
   ['linear', { base: 1, pull: 1.02, cutoff: 0.96, bite: -0.025 }],
+  ['midrange', { base: -1, pull: 1.075, cutoff: 1.09, bite: 0.05 }],
   ['rev', { base: 2, pull: 1.17, cutoff: 1.16, bite: 0.025 }],
 ])
 const exhausts = {
+  touring: { base: -6, cutoff: 0.73, bite: 0.03, overtone: 1.25, decay: 0.075 },
+  raw: { base: -3, cutoff: 1.48, bite: 0.21, overtone: 2.5, decay: 0.027 },
   metallic: { base: -1, cutoff: 1.29, bite: 0.15, overtone: 2.75, decay: 0.095 },
   dry: { base: 2, cutoff: 1.06, bite: 0.08, overtone: 2, decay: 0.018 },
   rasp: { base: 1, cutoff: 1.38, bite: 0.16, overtone: 3 },

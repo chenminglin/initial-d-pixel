@@ -54,7 +54,7 @@ export class World {
     this.carArt = art
     this.garageModels = new Map()
     this.setVehicle(DEFAULT_VEHICLE.id)
-    this.glows = [pool(255, 146, 34), pool(255, 14, 40), pool(156, 212, 255)]
+    this.glows = [pool(255, 146, 34), pool(255, 14, 40), pool(156, 212, 255), pool(158, 52, 255), pool(70, 180, 255)]
     this.low = false
     this.reset()
     this.setCourse(course)
@@ -112,7 +112,7 @@ export class World {
   modelFor(id, visual) {
     const key = VEHICLES.some((car) => car.id === id) ? id : DEFAULT_VEHICLE.id
     if (visual) {
-      const parts = [visual.paint, visual.wheels, visual.body, visual.tip, visual.decal]
+      const parts = [visual.paint, visual.wheels, visual.body, visual.tip, visual.decal, visual.lights]
       if (parts.some(part => part && part !== 'stock')) {
         // Keep just one tuned preview. Active races hold their own reference.
         const signature = JSON.stringify([key, ...parts])
@@ -376,18 +376,20 @@ export class World {
       const lift = jumpHeight(car)
       const [x, y] = screen(p, lift)
       if (x < -50 || x > w + 50 || y < -60 || y > h + 60) continue
+      const lights = this.models[i].lights
+      const beam = lights === 'warm' ? '#ffba5521' : lights === 'ice' ? '#67d9ff21' : '#e2f6ff21'
       const yaw = p.h - heading - PI / 2,
         size = zoom * (5.45 + lift * 0.27)
       for (const side of [-1, 1]) {
         const start = place(p, 1.93, side * 0.63)
         poly(
           c,
-          '#e2f6ff21',
+          beam,
           ...screen(start),
           ...screen(place(start, 10, -2)),
           ...screen(place(start, 10, 2)),
         )
-        lamp(...screen(place(start, 3)), zoom * 5, 2, 0.35, 0.8)
+        lamp(...screen(place(start, 3)), zoom * 5, lights === 'warm' ? 0 : lights === 'ice' ? 4 : 2, 0.35, 0.8)
       }
       poly(
         c,
@@ -397,6 +399,9 @@ export class World {
         ...screen(place(p, 2.25, 1.1)),
         ...screen(place(p, 2.25, -1)),
       )
+      if (lights === 'neon' && !lift)
+        for (const side of [-1, 1])
+          lamp(...screen(place(p, 0, side * .95)), zoom * 2.45, 3, .65, .7)
       const thrust = i ? clamp(car.pad * 3) : jet
       if (thrust > 0) {
         const flame = (!i && race.nitro > 0 ? 4.6 : 2.7) * thrust * (1 + 0.15 * sin(time * 54))
@@ -424,7 +429,8 @@ export class World {
         const [tx, ty] = screen(place(p, -2.14, 0.54 * side), 0.58 + lift)
         const braking = i && car.braking
         lamp(tx, ty, zoom * (braking ? 1.42 : 0.82), 1, braking ? 1.0 : 0.72)
-        rect(c, braking ? '#ff6a61' : '#ff957b', tx - 1, ty, 3, braking ? 2 : 1)
+        rect(c, braking ? '#ff6a61' : lights === 'redtail' ? '#ff1845' : '#ff957b',
+          tx - 1, ty, 3, braking || lights === 'redtail' ? 2 : 1)
       }
       if (!i && shock > 0) {
         const side = Math.sign(car.lane)

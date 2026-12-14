@@ -50,7 +50,7 @@ for (const name of names) {
   for (const base of [{}, { paint: 'violet', body: 'wide' },
     ...(['ae86', 'fd3s'].includes(id) ? [{ paint: 'livery', body: 'special' }] : [])]) {
     const previous = [preview(base)]
-    for (const decal of ['number', 'stripe', 'checker']) {
+    for (const decal of ['number', 'stripe', 'checker', 'bolt', 'duotone']) {
       const car = preview({ ...base, decal })
       assert.equal(car, preview({ ...base, decal }))
       assert.deepEqual(car.axles, stock.axles)
@@ -60,10 +60,22 @@ for (const name of names) {
       previous.push(car)
     }
   }
-  for (const [body, angle] of [['fog', Math.PI / 2], ['wide', 0]]) {
+  assert.equal(preview({}), preview({ lights: 'stock' }))
+  for (const base of [{}, { body: 'duct', paint: 'amber', decal: 'bolt', tip: 'stacked' }]) {
+    const plain = preview(base)
+    assert.equal(diff(plain, preview({ ...base, lights: 'stock' }), .65), 0)
+    for (const [lights, angle] of [['ice', Math.PI / 2], ['warm', Math.PI / 2], ['neon', 0], ['redtail', -Math.PI / 2]]) {
+      const car = preview({ ...base, lights })
+      assert.equal(car.lights, lights)
+      assert.equal(car, preview({ ...base, lights }))
+      results.push({ name, slot: lights, n: diff(plain, car, angle) })
+      if (lights === 'warm') assert.ok(diff(car, preview({ ...base, lights: 'ice' }), angle) >= 4, name)
+    }
+  }
+  for (const [body, angle] of [['fog', Math.PI / 2], ['wide', 0], ['duct', .7]]) {
     results.push({ name, slot: body, n: diff(stock, preview({ body }), angle) })
   }
-  for (const tip of ['center', 'quad', 'twincenter']) {
+  for (const tip of ['center', 'quad', 'twincenter', 'stacked']) {
     const a = model({ body: 'diffuser' }), b = model({ body: 'diffuser', tip })
     results.push({ name, slot: tip, n: diff(a, b, -Math.PI / 2) })
     if (tip === 'twincenter')

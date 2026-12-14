@@ -3,7 +3,7 @@ import { COURSES, courseById } from './course.js'
 // Purchases are permanent across compatible vehicles. A milestone opens
 // the listing without spending points or changing any saved car.
 const categoryBySlot = {
-  paint: 'appearance', decal: 'appearance', wheels: 'appearance', body: 'appearance',
+  paint: 'appearance', decal: 'appearance', lights: 'appearance', wheels: 'appearance', body: 'appearance',
   engine: 'drive', gears: 'drive',
   tires: 'handling', chassis: 'handling',
   exhaust: 'sound', tip: 'sound',
@@ -100,7 +100,26 @@ const rallySeries = [
   item('exhaust', 'metallic', '金属回响排气', 150, '尾音带明亮的金属共鸣，不改变性能。'),
   item('exhaust', 'dry', '干脆短鸣排气', 90, '声音干脆，尾音短促，不改变性能。'),
 ]
-export const NEW_EQUIPMENT_IDS = Object.freeze(rallySeries.map(part => part.id))
+const nightSeries = [
+  item('lights', 'warm', '暖黄灯组', 80, '琥珀色前灯，保留复古暖色调，不改变视野。'),
+  item('lights', 'ice', '冰蓝灯组', 110, '冰蓝色前灯，适合冷色车漆，不改变视野。'),
+  item('lights', 'neon', '紫光底灯', 240, '在车底点亮一抹紫光，不改变视野。',
+    '累计完赛 2 场', p => p.finishes >= 2),
+  item('lights', 'redtail', '红晶尾灯', 120, '车尾换上亮红色灯组，不改变视野。'),
+  item('decal', 'bolt', '闪电斜纹', 90, '亮黄色闪电配橙色镶边，可与车漆搭配。'),
+  item('decal', 'duotone', '蓝白赛道拉花', 120, '钴蓝与白色的不对称条纹，可与车漆搭配。'),
+  item('body', 'duct', '通风机盖', 190, '机盖两侧加装深色百叶风口，仅改变外观。'),
+  item('tip', 'stacked', '斜列双出尾嘴', 150, '两个镀铬圆形尾嘴高低错开，不改声浪。'),
+  item('engine', 'midrange', '中转响应引擎', 310, '加速 +2.8%、极速 +0.6%、漂移 −1.2%。',
+    '赢得 1 场比赛', p => p.wins >= 1),
+  item('gears', 'hill', '中段密齿组', 215, '加速 +3.2%、极速 +0.3%、抓地 −0.8%。'),
+  item('tires', 'allround', '山路两用胎', 120, '抓地 +1.2%、漂移 +2%、极速 −0.7%，适合连续弯。'),
+  item('chassis', 'settled', '稳向底盘', 240, '抓地 +1.6%、极速 +0.4%、漂移 −2.4%。',
+    '完赛 2 条不同赛道', p => p.courses.length >= 2),
+  item('exhaust', 'touring', '巡航低音排气', 100, '低音柔和，适合长途巡航，不改变性能。'),
+  item('exhaust', 'raw', '硬朗直通排气', 170, '高频泛音更突出，声浪硬朗，不改变性能。'),
+]
+export const NEW_EQUIPMENT_IDS = Object.freeze(nightSeries.map(part => part.id))
 
 export const EQUIPMENT = Object.freeze([
   item('paint', 'jade', '翡翠绿车漆', 100, '深绿色车身，保留原有细节。',
@@ -123,6 +142,7 @@ export const EQUIPMENT = Object.freeze([
   ...expandedParts,
   ...mountainSeries,
   ...rallySeries,
+  ...nightSeries,
 ])
 
 const maxCredits = 9999999

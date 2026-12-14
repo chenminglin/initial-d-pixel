@@ -5,7 +5,7 @@ const byId = id => document.getElementById(id)
 const shopArtCells = new Map(shopArtIds.map((id, i) => [id, i]))
 const guidance = '购买后，在车手页点「改装我的车」安装。'
 const slotNames = {
-  paint: '车漆', decal: '车贴', wheels: '轮毂', body: '车身套件', tip: '尾嘴', engine: '引擎',
+  paint: '车漆', decal: '车贴', lights: '灯光', wheels: '轮毂', body: '车身套件', tip: '尾嘴', engine: '引擎',
   gears: '齿比', tires: '轮胎', chassis: '底盘', exhaust: '排气声浪',
 }
 export class EquipmentShop {

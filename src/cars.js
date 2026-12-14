@@ -23,14 +23,19 @@ function tint(rgb, k = 1, lift = 0) {
   const channel = (shift, bias = 0) => Math.min(255, ((rgb >> shift) & 255) * k + bias) | 0
   return (0xff000000 | (channel(0, lift) << 16) | (channel(8) << 8) | channel(16)) >>> 0
 }
-function customize(pixels, id, { paint, body, tip, decal }, anchors) {
+// Match only lamp glass on the bumper planes, including the lifted pods.
+const headGlass = new Set([0xe8ecce, 0xfffbe4, 0xeee7c3, 0xefecd5, 0xcda54c, 0xcfdfd9,
+  0xd6e3df, 0x92a6b4, 0xe8d8ab, 0xa79b96, 0xab8b8f, 0x899caa, 0x888da0].map(rgb => tint(rgb)))
+const tailGlass = new Set([0xff5b48, 0x9c252f, 0x7a202c, 0xe75049, 0xce3842, 0xbf3b45,
+  0xc9444e, 0x9b293b, 0xe25753, 0xe35356, 0x8f2a35].map(rgb => tint(rgb)))
+function customize(pixels, id, { paint, body, tip, decal, lights }, anchors) {
   const track = anchors[2]
   const [base, low, rear, nose] = profiles[id]
   const special = body === 'special' && (id === 'ae86' || id === 'fd3s')
   const livery = paint === 'livery' && (id === 'ae86' || id === 'fd3s')
   const pigment = livery ? (id === 'ae86' ? 0xf1f2f0 : 0xffb522) : paints[paint] || base
   const shades = new Map()
-  const hasDecal = ['stripe', 'number', 'checker'].includes(decal)
+  const hasDecal = ['stripe', 'number', 'checker', 'bolt', 'duotone'].includes(decal)
   if (pigment !== base || hasDecal) {
     const factors = [.65, .7, .75, .91, 1.035, 1.06, 1.09, 1.11]
     for (let z = 6; z <= 28; z++) factors.push(.66 + z * .014)
@@ -59,6 +64,15 @@ function customize(pixels, id, { paint, body, tip, decal }, anchors) {
         const pixel = pixels[(46 * y + z) * 136 + x]
         if (!pixel) continue
         if (replace && x <= (id === 'sw20' ? 19 : 14) && z >= (id === 'fd3s' ? 26 : 29)) continue
+        if ((lights === 'warm' || lights === 'ice') && x >= nose - 5 && headGlass.has(pixel)) {
+          const shine = z % 3 === 0
+          data[at(x, y, z)] = lights === 'ice' ? tint(shine ? 0xd8ffff : 0x51cfff) : tint(shine ? 0xffef99 : 0xffac18)
+          continue
+        }
+        if (lights === 'redtail' && x === rear && tailGlass.has(pixel)) {
+          data[at(x, y, z)] = tint((y + z) % 5 === 0 ? 0xff8898 : z % 3 === 0 ? 0xff183f : 0xc40029)
+          continue
+        }
         const k = shades.get(pixel)
         let rgb = pigment
         if (k && livery) {
@@ -75,6 +89,16 @@ function customize(pixels, id, { paint, body, tip, decal }, anchors) {
   // Use source pigments for the mask so special liveries can take vinyl too.
   if (hasDecal) {
     const ink = tint(0x101624), paper = tint(0xfff8e2)
+    function graphic(u, v, original) {
+      if (decal === 'duotone') {
+        const d = v - Math.floor(u / 8)
+        if (d >= -6 && d <= 4) return d < -3 || d === 4 ? paper : tint(d < 2 ? 0x1753cd : 0x48bcff)
+      } else if (decal === 'bolt') {
+        const d = v - Math.floor(u * .45) + (u > 0 ? 5 : -1)
+        if (d >= -3 && d <= 3) return d === -3 ? ink : tint(d === -2 ? 0xff7121 : 0xffec22)
+      }
+      return original
+    }
     function roundel(dx, dy) {
       const d = dx * dx + dy * dy
       if (d > 49) return
@@ -98,6 +122,8 @@ function customize(pixels, id, { paint, body, tip, decal }, anchors) {
         if (decal === 'checker')
           data[i] = (Math.floor(x / 5) + Math.floor((y - 21) / 5)) % 2 ? ink : paper
         if (decal === 'number') data[i] = roundel(y - 30.5, x - 107) || data[i]
+        if (decal === 'bolt' || decal === 'duotone')
+          data[i] = graphic(x - (x >= 96 ? 108 : x > 25 ? 55 : 15), y - 30, data[i])
       }
     // Side panels between the arches, below even the kei car's window line.
     if (decal !== 'stripe')
@@ -109,6 +135,7 @@ function customize(pixels, id, { paint, body, tip, decal }, anchors) {
             const i = at(x, y, z)
             if (!data[i]) continue
             if (decal === 'number') data[i] = roundel(side * (x - 67), z - 12) || data[i]
+            else if (decal === 'bolt' || decal === 'duotone') data[i] = graphic(x - 68, z - 12, data[i])
             else if (z >= 8 && z < 18)
               data[i] = (Math.floor(x / 5) + Math.floor((z - 8) / 5)) % 2 ? ink : paper
           }
@@ -122,6 +149,19 @@ function customize(pixels, id, { paint, body, tip, decal }, anchors) {
       }
   }
   const span = Math.round(track) + 4, dark = 0x131929, edge = 0x667487
+  if (body === 'duct') {
+    // Follow the local hood height on both sides of the centre stripe.
+    const start = id === 'ea11r' ? 89 : 96
+    for (const y of [18, 37])
+      for (let x = start; x < start + 17; x++)
+        for (let j = y; j < y + 7; j++) {
+          let z = 45
+          while (z && !data[at(x, j, z)]) z--
+          if (!z) continue
+          const blade = (x - start) % 5 === 1
+          box(x, j, z, 1, 1, blade ? 3 : 2, blade ? edge : dark)
+        }
+  }
   if (body === 'fog') {
     box(nose, 18, 5, 5, 26, 3, dark)
     for (const y of [26, 35])
@@ -254,6 +294,16 @@ function customize(pixels, id, { paint, body, tip, decal }, anchors) {
         }
       }
   }
+  if (tip === 'stacked') {
+    for (const [y, z] of [[31 + span - 15, 6], [31 + span - 7, 11]])
+      for (let j = -4; j <= 4; j++)
+        for (let h = -4; h <= 4; h++) {
+          const d = j * j + h * h
+          if (d > 16) continue
+          box(rear - 6, y + j, z + h, 9, 1, 1, h > 1 ? 0x8b9bb0 : dark)
+          box(rear - 7, y + j, z + h, 1, 1, 1, d < 8 ? 0x080d19 : h > 0 ? 0xf0f8ff : edge)
+        }
+  }
   if (tip === 'dual' || tip === 'twincenter') {
     const center = tip === 'twincenter'
     for (const y of center ? [25, 36] : [31 - span + 11, 31 + span - 12])
@@ -265,6 +315,15 @@ function customize(pixels, id, { paint, body, tip, decal }, anchors) {
             box(rear - 6, y + j, 6 + h, 1, 1, 1, d < 8 ? 0x080d19 : h > 0 ? 0xe4f0ff : center ? 0x4a97c9 : 0x8996ab)
           }
         }
+  }
+  if (lights === 'neon') {
+    const width = Math.min(span + 2, 30)
+    const start = anchors[0] + 82.5, length = anchors[1] - anchors[0] - 30
+    for (const y of [31 - width, 31 + width - 4]) {
+      box(start, y, 1, length, 4, 2, 0x8e34ff)
+      box(start, y, 3, length, 4, 1, 0xe09aff)
+    }
+    for (const x of [rear - 2, nose - 1]) box(x, 31 - span + 4, 1, 4, span * 2 - 8, 2, 0xae57ff)
   }
   return data
 }
@@ -329,9 +388,10 @@ const goldRims = new Map([
 ])
 export class Car {
   constructor(art, name, wheelName = name, visual = {}) {
+    this.lights = visual.lights
     this.axles = axles[name] || [-42.5, 41.5, 23.5]
     const id = name.slice(8)
-    const modified = profiles[id] && [visual.paint, visual.body, visual.tip, visual.decal].some(v => v && v !== 'stock')
+    const modified = profiles[id] && [visual.paint, visual.body, visual.tip, visual.decal, visual.lights].some(v => v && v !== 'stock')
     this.body = shell(art[name], 136, 62, 46, modified && ((px) => customize(px, id, visual, this.axles)))
     this.wheels = [0, 1, 2, 3].map((i) => shell(art[wheelName + i], 21, 9, 21))
     const alloy = alloys[visual.wheels]

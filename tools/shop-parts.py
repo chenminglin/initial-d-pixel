@@ -147,16 +147,48 @@ def rims(m, opt, alloys, tire=False):
                 grooves=(np.cos((12 if opt=='drift' else 16)*(angle+phase))>.6)
                 if opt=='grip': grooves |= (y-18)%6==2
                 if opt=='soft': grooves = (y-18) in (7,17)
+                if opt=='allround': grooves = (np.cos(14*(angle-.11*abs(y-29)))>.55) | (y in (24,34))
                 if opt=='semislick': grooves = (y-18) in (5,6,16,17)
                 if opt=='radial': grooves = (np.cos(18*angle)>.55) | ((y-18)%7==4)
                 if opt=='endurance':
                     grooves=(np.cos(13*(angle+.09*abs(y-29)))>.48) | (y==29)
                 m.v[carcass&(d2>(r-2)**2)&grooves]=color('151e2f')
         side={'grip':'88c5e3','drift':'db9867','touring':'a7c080','progressive':'76c7b4',
-              'endurance':'ffcc51','soft':'fa5167','semislick':'d195fa','radial':'78efff'}[opt]
+              'endurance':'ffcc51','soft':'fa5167','semislick':'d195fa','radial':'78efff','allround':'a6ec60'}[opt]
         y=17+depth
         m.v[(d2>=(r-3)**2)&(d2<=(r-1.8)**2)&(m.y==y)&(m.z>=20)]=color(side)
         m.v[(d2>=(r-7)**2)&(d2<=(r-5.6)**2)&(m.y==y)]=color('59697e')
+
+def lights(m,opt):
+    m.angle=.45
+    if opt=='neon':
+        # A pair of LED strips in an aluminium channel with short leads.
+        for y in (16,36):
+            m.block(41,y,6,50,9,8,'536285')
+            m.box(43,y+8,8,46,2,4,'8e34ff')
+            m.box(43,y+1,14,46,7,1,'7639b6')
+            for x in range(44,88,6):
+                m.box(x,y+2,15,4,5,1,'e09aff')
+                m.box(x,y+9,9,4,2,2,'e77dff')
+            m.block(36,y+2,8,5,4,4,'abbbcc')
+        return
+    if opt=='redtail':
+        m.block(43,19,7,48,15,22,'3d4557')
+        m.block(44,33,9,46,5,18,'791135')
+        for x in (46,61,76):
+            m.block(x,38,11,13,3,14,'ff183f')
+            m.box(x+2,41,19,9,1,4,'ff7c83')
+            m.box(x+2,41,12,9,1,5,'c40029')
+        return
+    rim,lens,shine={'warm':('e88821','ffac18','ffef99'),
+                    'ice':('277dc0','51cfff','d8ffff')}[opt]
+    m.block(42,19,6,49,16,24,'465775')
+    m.block(43,34,7,47,4,22,'18283c')
+    for x,r in ((56,11),(78,9)):
+        m.disk(x,37,18,4,r,'9aaac6',rim)
+        m.disk(x,41,18,2,r-2,lens,lens)
+        m.box(x-5,43,18,9,1,4,shine)
+    m.box(44,38,28,45,1,2,lens)
 
 def decal(m,opt):
     # A nearly upright vinyl sheet with a curled lower-right backing corner.
@@ -173,6 +205,18 @@ def decal(m,opt):
         stripe=abs(dx-dz*.41)
         m.v[inner&(stripe<=11)]=color('101827')
         m.v[inner&(stripe>=2)&(stripe<=9)]=color('ffbd2e')
+    elif opt=='bolt':
+        m.v[inner]=color('18263b')
+        zig=np.where(dz>=0,dx-.65*dz+5,dx-.65*dz-5)
+        width=8-abs(dz)*.33
+        m.v[inner&((abs(zig)<=width)|(abs(dz)<=2)&(abs(dx)<10))]=color('ff7121')
+        m.v[inner&((abs(zig)<=width-2)|(abs(dz)<=1)&(abs(dx)<9))]=color('ffec22')
+    elif opt=='duotone':
+        m.v[inner]=color('1f3049')
+        stripe=dx-dz*.42
+        m.v[inner&(stripe>=-12)&(stripe<=2)]=color('1753cd')
+        m.v[inner&(stripe>=4)&(stripe<=9)]=color('fff8e2')
+        m.v[inner&(stripe>=10)&(stripe<=12)]=color('48bcff')
     elif opt=='checker':
         m.v[inner&(((dx+16)//8+(dz+16)//8)%2==0)]=color('182137')
     else:
@@ -186,7 +230,19 @@ def decal(m,opt):
         m.box(75,30,3+i,1+i,2,1,'b3c6d7' if i<8 else 'f2fdff')
 
 def body(m, opt):
-    if opt=='fog':
+    if opt=='duct':
+        m.angle=.88
+        for i in range(39):
+            # Hood tapers towards the nose, with two banks of inset louvres.
+            inset=i//8
+            m.box(47+i,6+inset,9-i//9,1,50-2*inset,5,'4f6078')
+            m.box(47+i,6+inset,14-i//9,1,50-2*inset,1,'8196b0')
+        for y in (14,34):
+            for x in (54,64,74):
+                z=15-(x-47)//9
+                m.box(x,y,z,6,13,3,'131929')
+                m.box(x,y,z+3,2,13,1,'667487')
+    elif opt=='fog':
         m.angle=.31
         m.block(41,17,4,53,14,6,'344052')
         for x in (54,80):
@@ -253,7 +309,12 @@ def body(m, opt):
 
 def tip(m,opt):
     m.angle=.82
-    if opt=='twincenter':
+    if opt=='stacked':
+        m.angle=1.04
+        for y,z in ((23,29),(37,12)):
+            m.tube(49,y,z,35,9,'8094ac',6)
+            m.tube(73,y,z,12,10,'c2d1df',7)
+    elif opt=='twincenter':
         m.angle=1.04
         m.tube(42,30,15,20,8,'697a8e')
         for y in (19,41):
@@ -296,6 +357,14 @@ def engine(m,opt):
     fast=opt=='response'
     m.block(47,17,5,41,31,9,'566c87')
     m.block(50,18,14,34,27,8,'8ea2b8')
+    if opt=='midrange':
+        m.block(49,18,22,36,25,10,'37765d')
+        for y in (19,35):m.block(50,y,32,34,7,3,'8cce86')
+        for x in (54,62,70,78):
+            m.block(x,27,31,5,6,5,'b4cce4')
+            m.block(x,43,12,5,9,15,'7790ad')
+        m.tube(48,47,15,39,6,'9bafc7',3)
+        return
     if opt=='linear':
         m.block(49,18,22,36,19,10,'286eb9')
         for x in range(53,83,6):
@@ -335,7 +404,8 @@ def gears(m,opt):
     a,b,c={
         'short':(15,9,'d2a06a'),'long':(10,15,'8fafd2'),
         'close':(13,12,'6abbaf'),'mountain':(16,8,'a69ac6'),
-        'overdrive':(8,17,'e79a4f'),'sprint':(17,7,'f5595a')
+        'overdrive':(8,17,'e79a4f'),'sprint':(17,7,'f5595a'),
+        'hill':(14,11,'73ce69')
     }[opt]
     m.angle=.5
     m.disk(54,24,18,8,a,'788da8','bdc8d6',10,4)
@@ -344,6 +414,16 @@ def gears(m,opt):
     m.disk(77,36,16,2,b-3,'758ba6',shade(c,.76),0,3)
 
 def chassis(m,opt):
+    if opt=='settled':
+        # Two transverse anti-roll bars held by a boxed central subframe.
+        m.angle=.57
+        for y in (17,43):
+            m.tube(41,y,11,52,4,'4d8fcc')
+            for x in (42,84):m.tube(x,y,11,8,6,'a1b9c8',3)
+        for x in (53,75):m.block(x,13,7,7,35,9,'5a7495')
+        m.block(52,23,9,31,15,9,'4bb1c6')
+        for x in (55,75):m.block(x,27,18,5,6,2,'cae6f5')
+        return
     if opt=='quick':
         m.angle=.44
         for y in (14,42):m.block(41,y,6,52,7,6,'647893')
@@ -391,6 +471,17 @@ def chassis(m,opt):
                 m.box(x,y,z,1,2,2,shade(c,1.12 if z>12 else .73))
 
 def exhaust(m,opt):
+    if opt=='touring':
+        m.tube(39,28,16,55,5,'94b6c3',3)
+        m.block(49,15,7,32,26,18,'466e81')
+        for x in (52,74):m.block(x,14,6,4,28,20,'89babb')
+        for y in (22,27,32):m.box(57,y,25,16,2,2,'6797a1')
+        return
+    if opt=='raw':
+        m.tube(39,29,14,54,7,'bb8768',5)
+        for x in (45,57,69):m.tube(x,29,14,4,8,'844e48',5)
+        m.tube(76,29,14,18,10,'b4b7c6',7)
+        return
     if opt=='metallic':
         m.tube(41,29,14,53,5,'7c96ac',3)
         m.tube(49,29,14,32,9,'c0d5f8')

@@ -19,6 +19,7 @@ const milestones = {
   'engine:response': 360, 'chassis:lightweight': 340, 'exhaust:resonant': 260,
   'tip:quad': 320, 'engine:rev': 560, 'gears:overdrive': 360, 'chassis:stiff': 380,
   'body:wide': 260, 'tires:semislick': 300, 'chassis:quick': 260,
+  'lights:neon': 240, 'engine:midrange': 310, 'chassis:settled': 240,
 }
 const legacy = [
   'paint:midnight', 'paint:ivory', 'paint:crimson', 'paint:livery',
@@ -32,21 +33,23 @@ const previousBasic = [
   'tip:carbon', 'gears:close', 'tires:progressive', 'exhaust:quiet',
   'paint:violet', 'paint:amber', 'wheels:crimson', 'wheels:mint', 'body:canards', 'body:diffuser',
   'tip:center', 'engine:torque', 'tires:endurance', 'tires:soft', 'exhaust:rasp', 'exhaust:smooth',
-]
-const newBasic = [
   'decal:stripe', 'decal:number', 'decal:checker', 'body:fog', 'tip:twincenter', 'engine:linear',
   'gears:sprint', 'tires:radial', 'chassis:compliant', 'exhaust:metallic', 'exhaust:dry',
 ]
-const newMilestones = ['body:wide', 'tires:semislick', 'chassis:quick']
+const newBasic = [
+  'lights:warm', 'lights:ice', 'lights:redtail', 'decal:bolt', 'decal:duotone', 'body:duct',
+  'tip:stacked', 'gears:hill', 'tires:allround', 'exhaust:touring', 'exhaust:raw',
+]
+const newMilestones = ['lights:neon', 'engine:midrange', 'chassis:settled']
 
 test('all non-stock equipment is unique and immutable, retaining original prices and migration IDs', () => {
   assert.ok(Object.isFrozen(EQUIPMENT) && Object.isFrozen(LEGACY_FREE_EQUIPMENT_IDS))
   assert.deepEqual([...LEGACY_FREE_EQUIPMENT_IDS].sort(), [...legacy].sort())
   assert.deepEqual([...ids].sort(), [...legacy, ...previousBasic, ...newBasic, ...Object.keys(milestones)].sort())
-  assert.equal(new Set(ids).size, 70)
+  assert.equal(new Set(ids).size, 84)
   assert.deepEqual([...NEW_EQUIPMENT_IDS].sort(), [...newBasic, ...newMilestones].sort())
   const categories = {
-    appearance: ['paint', 'decal', 'wheels', 'body'], drive: ['engine', 'gears'],
+    appearance: ['paint', 'decal', 'lights', 'wheels', 'body'], drive: ['engine', 'gears'],
     handling: ['tires', 'chassis'], sound: ['tip', 'exhaust'],
   }
   for (const item of EQUIPMENT) {
@@ -99,7 +102,8 @@ test('the first easy finish funds a choice of basic visual, handling, drivetrain
   const { progress } = settleRace(null, loss)
   for (const id of ['paint:midnight', 'wheels:graphite', 'gears:short', 'tires:drift', 'tires:grip', 'exhaust:street', 'paint:sunset', 'paint:steel', 'wheels:white', 'exhaust:quiet',
     'paint:violet', 'paint:amber', 'wheels:crimson', 'wheels:mint', 'tip:center', 'tires:endurance', 'exhaust:smooth',
-    'decal:stripe', 'decal:number', 'decal:checker', 'tip:twincenter', 'tires:radial', 'exhaust:dry']) {
+    'decal:stripe', 'decal:number', 'decal:checker', 'tip:twincenter', 'tires:radial', 'exhaust:dry',
+    'lights:warm', 'lights:ice', 'lights:redtail', 'decal:bolt', 'decal:duotone', 'tires:allround', 'exhaust:touring']) {
     assert.equal(purchaseEquipment(progress, id).status, 'purchased', id)
   }
   const paint = purchaseEquipment(progress, 'paint:midnight')
@@ -145,7 +149,7 @@ test('even an easy loss opens and funds a first purchase; buying is never automa
   assert.equal(repeat.status, 'owned')
   assert.deepEqual(repeat.progress, sale.progress)
   const next = settleRace(repeat.progress, loss)
-  assert.deepEqual(next.newUnlocks.map(item => item.id), ['wheels:ice'])
+  assert.deepEqual(next.newUnlocks.map(item => item.id), ['wheels:ice', 'lights:neon'])
   assert.deepEqual(next.progress.courses, ['akina'])
   assert.equal(equipmentStatus(next.progress, 'wheels:ice'), 'available')
   assert.equal(purchaseEquipment(next.progress, 'wheels:ice').status, 'insufficient')
