@@ -18,13 +18,16 @@
 <main id="game" data-mode="home">
   <canvas id="world" aria-label="秋名山夜间赛道"></canvas>
   <section id="home">
+    <div class="home-apex" aria-hidden="true"></div>
     <div class="home-lockup">
       <div class="home-night-label"><i aria-hidden="true"></i> 夜间山路 <span>NIGHT RUN</span></div>
       <h1><img src="./art/logo.png" alt="秋名山之战"><img src="./art/sub.png" alt="AKINA DOWNHILL"></h1>
     </div>
+    <div class="home-gridline" aria-hidden="true"></div>
     <div class="actions">
-      <div class="home-start-top" aria-hidden="true"><i></i><span>READY TO RACE</span><i></i></div>
-      <button class="primary" id="start" disabled><i class="play"></i><span>准备中</span><i class="arrows"></i></button>
+      <div class="home-entry">
+        <button class="primary" id="start" disabled><i class="play" aria-hidden="true"></i><span>准备中</span><i class="arrows" aria-hidden="true"></i></button>
+      </div>
       <p class="tip"><span>摇杆转向</span><b></b><span>漂移集氮</span><b></b><span>出弯喷射</span></p>
       <div id="best"></div>
     </div>

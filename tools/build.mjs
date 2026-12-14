@@ -42,6 +42,6 @@ const css = await transform(styles.join('\n'), {
 await writeFile(dir + '/style.css', css.code)
 const html = (await readFile('index.html', 'utf8'))
   .replace('./src/style.css', './style.css')
-  .replace(/^ *<link rel="stylesheet" href="\.\/src\/arcade-[a-z]+\.css">\r?\n/gm, '')
+  .replace(/^ *<link rel="stylesheet" href="\.\/src\/arcade-[a-z-]+\.css">\r?\n/gm, '')
   .replace('type="module" src="./src/main.js"', 'defer src="./app.js"')
 await writeFile(dir + '/index.html', html)

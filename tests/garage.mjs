@@ -18,6 +18,33 @@ const unlockedGarage = async page => page.addInitScript(() => {
     },
   }
 })
+async function checkSelectionPoster(page, minFace, minThumb) {
+  const poster = await page.locator('.garage-showcase').evaluate(root => {
+    const box = selector => {
+      const r = root.querySelector(selector).getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }
+    }
+    return { face: box('#garage-portrait'), stage: box('.garage-stage'), car: box('#garage-preview'),
+      plate: box('.garage-driver-plate'), detail: box('.garage-detail') }
+  })
+  const {face,stage,car,plate,detail} = poster
+  assert.ok(face.width >= minFace && face.height >= minFace,
+    'full-height driver art must be visibly larger than the old avatar')
+  assert.ok(Math.abs(face.x - stage.x) < 1 && Math.abs(face.height - stage.height) < 1,
+    'the cut-in fills the left edge of the stage')
+  assert.ok(car.width > stage.width * .5 && car.x + car.width / 2 > face.right,
+    'rotating car takes the right side of the poster')
+  assert.ok(plate.y > face.y && plate.bottom <= stage.bottom, 'driver nameplate stays inside the scene')
+  assert.ok(detail.y >= stage.bottom - 1 || detail.x >= stage.right - 1, 'stats never cover the artwork')
+  const thumbs = await page.locator('.garage-car-portrait').evaluateAll(images =>
+    images.map(img => {
+      const r = img.getBoundingClientRect(), card = img.closest('button').getBoundingClientRect()
+      return { size: Math.min(r.width, r.height), inside: r.left >= card.left && r.right <= card.right + 1 }
+    }))
+  assert.equal(thumbs.length, ids.length)
+  assert.ok(thumbs.every(t => t.size >= minThumb && t.inside), 'all roster portraits are legible and contained')
+}
+
 try {
   const fresh = await browser.newPage({ reducedMotion: 'reduce', offline: true })
   await fresh.goto(url)
@@ -63,8 +90,7 @@ try {
   await page.locator('#garage-next').focus()
   await page.keyboard.press('Enter')
   assert.equal(await step(), 'drivers')
-  assert.equal((await page.locator('#garage-portrait').boundingBox()).width, 106)
-  assert.equal((await page.locator('.garage-car-portrait').first().boundingBox()).width, 36)
+  await checkSelectionPoster(page, 190, 50)
   assert.equal(await selected(), 'ae86')
   assert.equal(await page.locator('.garage-car:visible').count(), 12)
   assert.equal(await page.locator('.garage-page').count(), 0)
@@ -133,8 +159,7 @@ try {
     await mobile.locator('#garage-next').tap()
     if (viewport.width === 390) await mobile.screenshot({ path: 'checks/garage-course-outlines.png' })
     await mobile.locator('#garage-next').tap()
-    assert.equal((await mobile.locator('#garage-portrait').boundingBox()).width, 86)
-    assert.equal((await mobile.locator('.garage-car-portrait').first().boundingBox()).width, 34)
+    await checkSelectionPoster(mobile, viewport.width === 390 ? 138 : 112, viewport.width === 390 ? 46 : 40)
     await mobile.locator('.garage-car[data-vehicle="ea11r"]').tap()
     assert.equal(await mobile.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle'), 'ea11r')
     assert.equal(await mobile.locator('.garage-car:visible').count(), 12)

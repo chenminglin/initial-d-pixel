@@ -104,6 +104,22 @@ export class Garage {
     this.tuneButton = byId('garage-tune')
     this.back = byId('garage-back')
     this.portrait = byId('garage-portrait')
+    // One live portrait, one car canvas. Place them together instead of
+    // duplicating either image in the metadata panel or the model strip.
+    this.stage = this.root.querySelector('.garage-showcase .garage-stage')
+    const cutIn = document.createElement('div')
+    cutIn.className = 'garage-cut-in'
+    cutIn.appendChild(this.portrait)
+    this.stage.appendChild(cutIn)
+    this.code = document.createElement('span')
+    this.code.className = 'garage-hero-code'
+    this.stage.appendChild(this.code)
+    this.driverPlate = document.createElement('span')
+    this.driverPlate.className = 'garage-driver-plate'
+    this.stage.appendChild(this.driverPlate)
+    this.stage.querySelector('.garage-stage-top > span').textContent = '车库'
+    byId('garage-duel-tip').textContent = '点我方或对手切换席位，再选下方车辆。'
+    byId('garage-group-tip').textContent = '选好自己的车，其他三位车手随机出战。'
     this.context = byId('garage-preview').getContext('2d')
     this.context.imageSmoothingEnabled = false
     this.reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false }
@@ -310,7 +326,16 @@ export class Garage {
     this.roster.setAttribute('aria-label', this.active === 'player' ? '选择我方车辆' : '选择对手车辆')
     this.selection = index
     const vehicle = this.vehicles[index]
+    this.root.dataset.pick = this.active
+    this.code.textContent = vehicle.shortName
+    this.driverPlate.textContent = vehicle.driver
     this.portrait.src = portraitPath(id)
+    // Alternate a CSS keyframe only on an actual change. No forced layout,
+    // timers or new per-frame work; reduced-motion uses the same still art.
+    if (this.stage.dataset.vehicle !== id) {
+      this.stage.dataset.vehicle = id
+      this.stage.dataset.swap = this.stage.dataset.swap === 'a' ? 'b' : 'a'
+    }
     this.root.style.setProperty('--garage-accent', vehicle.accent || '#ffcb2b')
     this.fields.index.textContent = pad(index + 1) + ' / ' + pad(this.vehicles.length)
     for (const name of ['team', 'name', 'driver', 'drive', 'desc']) {
