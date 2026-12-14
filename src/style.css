@@ -1116,16 +1116,6 @@ nav #pause .ui-icon { width: 19px; height: 19px; }
   color: #c7dcf7;
   font-size: 12px;
 }
-#garage .garage-car[data-slot] .garage-car-top::before {
-  order: 1;
-  color: #ffda4a;
-  content: '我方';
-  font: bold 11px sans-serif;
-}
-#garage .garage-car[data-slot='rival'] .garage-car-top::before {
-  content: '对手';
-  color: #8ae2fd;
-}
 #garage .garage-car-portrait { order: 2; }
 @media (max-width: 620px) {
   #garage .garage-match button {

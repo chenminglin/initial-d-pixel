@@ -157,10 +157,13 @@ export class Garage {
       portrait.decoding = 'async'
       portrait.src = portraitPath(vehicle.id)
       top.append(portrait)
+      const role = document.createElement('span')
+      role.className = 'garage-car-role'
+      role.hidden = true
       const requirement = document.createElement('span')
       requirement.className = 'garage-car-condition'
       requirement.hidden = true
-      button.append(top, label, sub, requirement)
+      button.append(top, label, sub, role, requirement)
       button.addEventListener('click', () => this.select(vehicle.id, true))
       this.roster.appendChild(button)
       return button
@@ -371,9 +374,12 @@ export class Garage {
       if (locked) button.title = '未解锁：' + requirement.textContent
       else if (button.disabled) button.title = '不能和我方选同一辆车'
       else button.removeAttribute('title')
-      if (carId === this.match.player) button.dataset.slot = 'player'
-      else if (carId === this.match.rival) button.dataset.slot = 'rival'
+      const seat = carId === this.match.player ? 'player' : carId === this.match.rival ? 'rival' : ''
+      if (seat) button.dataset.slot = seat
       else delete button.dataset.slot
+      const role = button.querySelector('.garage-car-role')
+      role.hidden = !seat
+      role.textContent = seat === 'player' ? '我方' : seat === 'rival' ? '对手' : ''
       button.setAttribute('aria-pressed', n === index ? 'true' : 'false')
       button.tabIndex = n === index ? 0 : -1
     })

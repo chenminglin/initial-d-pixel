@@ -61,7 +61,14 @@ async function checkDriverSwipe(page) {
 async function checkTwoRows(page) {
   const geometry = await page.locator('#garage-roster').evaluate(rail => {
     const cards = [...rail.children]
+    const roles = cards.filter(card => card.dataset.slot).map(card => {
+      const portrait = card.querySelector('.garage-car-portrait').getBoundingClientRect()
+      const tag = card.querySelector('.garage-car-role')
+      const box = tag.getBoundingClientRect()
+      return { role: card.dataset.slot, text: tag.textContent, outsidePortrait: box.left >= portrait.right }
+    })
     return {
+      roles,
       rows: new Set(cards.map(card => card.offsetTop)).size,
       columns: new Set(cards.map(card => card.offsetLeft)).size,
       paired: cards.every((card, i) => i % 2 === 0 || (card.offsetLeft === cards[i-1].offsetLeft &&
@@ -74,6 +81,9 @@ async function checkTwoRows(page) {
       }),
     }
   })
+  assert.ok(geometry.roles.some(r => r.role === 'player' && r.text === '我方'))
+  assert.ok(geometry.roles.some(r => r.role === 'rival' && r.text === '对手'))
+  assert.ok(geometry.roles.every(r => r.outsidePortrait), 'seat labels never overlap the portrait')
   assert.equal(geometry.rows, 2)
   assert.equal(geometry.columns, ids.length / 2)
   assert.ok(geometry.paired && geometry.overflow <= 1 && geometry.conditionsFit)
