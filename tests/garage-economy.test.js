@@ -18,6 +18,7 @@ const milestones = {
   'tires:touring': 400, 'chassis:balanced': 550, 'gears:mountain': 800, 'exhaust:deep': 500,
   'engine:response': 360, 'chassis:lightweight': 340, 'exhaust:resonant': 260,
   'tip:quad': 320, 'engine:rev': 560, 'gears:overdrive': 360, 'chassis:stiff': 380,
+  'body:wide': 260, 'tires:semislick': 300, 'chassis:quick': 260,
 }
 const legacy = [
   'paint:midnight', 'paint:ivory', 'paint:crimson', 'paint:livery',
@@ -29,21 +30,23 @@ const legacy = [
 const previousBasic = [
   'paint:sunset', 'paint:steel', 'wheels:white', 'wheels:champagne', 'body:skirt',
   'tip:carbon', 'gears:close', 'tires:progressive', 'exhaust:quiet',
-]
-const newBasic = [
   'paint:violet', 'paint:amber', 'wheels:crimson', 'wheels:mint', 'body:canards', 'body:diffuser',
   'tip:center', 'engine:torque', 'tires:endurance', 'tires:soft', 'exhaust:rasp', 'exhaust:smooth',
 ]
-const newMilestones = ['tip:quad', 'engine:rev', 'gears:overdrive', 'chassis:stiff']
+const newBasic = [
+  'decal:stripe', 'decal:number', 'decal:checker', 'body:fog', 'tip:twincenter', 'engine:linear',
+  'gears:sprint', 'tires:radial', 'chassis:compliant', 'exhaust:metallic', 'exhaust:dry',
+]
+const newMilestones = ['body:wide', 'tires:semislick', 'chassis:quick']
 
 test('all non-stock equipment is unique and immutable, retaining original prices and migration IDs', () => {
   assert.ok(Object.isFrozen(EQUIPMENT) && Object.isFrozen(LEGACY_FREE_EQUIPMENT_IDS))
   assert.deepEqual([...LEGACY_FREE_EQUIPMENT_IDS].sort(), [...legacy].sort())
   assert.deepEqual([...ids].sort(), [...legacy, ...previousBasic, ...newBasic, ...Object.keys(milestones)].sort())
-  assert.equal(new Set(ids).size, 56)
+  assert.equal(new Set(ids).size, 70)
   assert.deepEqual([...NEW_EQUIPMENT_IDS].sort(), [...newBasic, ...newMilestones].sort())
   const categories = {
-    appearance: ['paint', 'wheels', 'body'], drive: ['engine', 'gears'],
+    appearance: ['paint', 'decal', 'wheels', 'body'], drive: ['engine', 'gears'],
     handling: ['tires', 'chassis'], sound: ['tip', 'exhaust'],
   }
   for (const item of EQUIPMENT) {
@@ -95,7 +98,8 @@ test('migrated legacy ownership is preserved without granting or consuming new m
 test('the first easy finish funds a choice of basic visual, handling, drivetrain and sound parts', () => {
   const { progress } = settleRace(null, loss)
   for (const id of ['paint:midnight', 'wheels:graphite', 'gears:short', 'tires:drift', 'tires:grip', 'exhaust:street', 'paint:sunset', 'paint:steel', 'wheels:white', 'exhaust:quiet',
-    'paint:violet', 'paint:amber', 'wheels:crimson', 'wheels:mint', 'tip:center', 'tires:endurance', 'exhaust:smooth']) {
+    'paint:violet', 'paint:amber', 'wheels:crimson', 'wheels:mint', 'tip:center', 'tires:endurance', 'exhaust:smooth',
+    'decal:stripe', 'decal:number', 'decal:checker', 'tip:twincenter', 'tires:radial', 'exhaust:dry']) {
     assert.equal(purchaseEquipment(progress, id).status, 'purchased', id)
   }
   const paint = purchaseEquipment(progress, 'paint:midnight')

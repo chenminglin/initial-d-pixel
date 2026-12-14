@@ -23,13 +23,15 @@ function tint(rgb, k = 1, lift = 0) {
   const channel = (shift, bias = 0) => Math.min(255, ((rgb >> shift) & 255) * k + bias) | 0
   return (0xff000000 | (channel(0, lift) << 16) | (channel(8) << 8) | channel(16)) >>> 0
 }
-function customize(pixels, id, { paint, body, tip }, track) {
+function customize(pixels, id, { paint, body, tip, decal }, anchors) {
+  const track = anchors[2]
   const [base, low, rear, nose] = profiles[id]
   const special = body === 'special' && (id === 'ae86' || id === 'fd3s')
   const livery = paint === 'livery' && (id === 'ae86' || id === 'fd3s')
   const pigment = livery ? (id === 'ae86' ? 0xf1f2f0 : 0xffb522) : paints[paint] || base
   const shades = new Map()
-  if (pigment !== base) {
+  const hasDecal = ['stripe', 'number', 'checker'].includes(decal)
+  if (pigment !== base || hasDecal) {
     const factors = [.65, .7, .75, .91, 1.035, 1.06, 1.09, 1.11]
     for (let z = 6; z <= 28; z++) factors.push(.66 + z * .014)
     for (const color of [base, low]) {
@@ -67,8 +69,50 @@ function customize(pixels, id, { paint, body, tip }, track) {
           } else if ((offset > 2 && offset < 10 && z >= 18) ||
             (offset > 22 && x + z * 2 > 91 && x + z * 2 < 106)) rgb = 0x252032
         }
-        data[at(x, y, z)] = k ? tint(rgb, k, 1.5) : pixel
+        data[at(x, y, z)] = k && pigment !== base ? tint(rgb, k, 1.5) : pixel
       }
+  // Decals sit on the finished paint, not on glass or the bolt-on parts.
+  // Use source pigments for the mask so special liveries can take vinyl too.
+  if (hasDecal) {
+    const ink = tint(0x101624), paper = tint(0xfff8e2)
+    function roundel(dx, dy) {
+      const d = dx * dx + dy * dy
+      if (d > 49) return
+      if (d > 33) return tint(0xe23234)
+      return (dy >= 2 && Math.abs(dx) <= 3) ||
+        (dy < 2 && dy >= -4 && Math.abs(dx - 1 - dy * .5) <= 1) ? ink : paper
+    }
+    for (let x = rear + 4; x <= nose - 3; x++)
+      for (let y = 21; y <= 40; y++) {
+        let z = 45
+        while (z && !data[at(x, y, z)]) z--
+        const source = pixels[(46 * y + z) * 136 + x]
+        const fabric = (id === 'ap1' || id === 'ea11r') && source === tint(0x282a35, 1.2, 1.5)
+        const roof = z >= 39 && source === tint(base, 1.11, 1.5)
+        const deck = (x >= 96 || x <= 25) && z <= 28 && shades.has(source)
+        if (!fabric && !roof && !deck) continue
+        const band = Math.floor(Math.abs(y - 30.5))
+        const i = at(x, y, z)
+        if (decal === 'stripe' && band >= 2)
+          data[i] = band === 2 || band === 9 ? ink : tint(band === 3 ? 0xffed95 : 0xf8b72a)
+        if (decal === 'checker')
+          data[i] = (Math.floor(x / 5) + Math.floor((y - 21) / 5)) % 2 ? ink : paper
+        if (decal === 'number') data[i] = roundel(y - 30.5, x - 107) || data[i]
+      }
+    // Side panels between the arches, below even the kei car's window line.
+    if (decal !== 'stripe')
+      for (let x = 54; x <= 82; x++)
+        for (let z = 6; z <= 18; z++)
+          for (const side of [-1, 1]) {
+            let y = side < 0 ? 0 : 61
+            while (Math.abs(y - 30.5) > 10 && !data[at(x, y, z)]) y -= side
+            const i = at(x, y, z)
+            if (!data[i]) continue
+            if (decal === 'number') data[i] = roundel(side * (x - 67), z - 12) || data[i]
+            else if (z >= 8 && z < 18)
+              data[i] = (Math.floor(x / 5) + Math.floor((z - 8) / 5)) % 2 ? ink : paper
+          }
+  }
   function box(x, y, z, length, width, height, rgb) {
     const color = tint(rgb)
     for (let j = y; j < y + width; j++)
@@ -78,6 +122,33 @@ function customize(pixels, id, { paint, body, tip }, track) {
       }
   }
   const span = Math.round(track) + 4, dark = 0x131929, edge = 0x667487
+  if (body === 'fog') {
+    box(nose, 18, 5, 5, 26, 3, dark)
+    for (const y of [26, 35])
+      for (let j = -4; j <= 4; j++)
+        for (let h = -4; h <= 4; h++) {
+          const d = j * j + h * h
+          if (d > 19) continue
+          box(nose + 1, y + j, 10 + h, 6, 1, 1, h > 2 ? edge : dark)
+          if (d <= 12) box(nose + 7, y + j, 10 + h, 1, 1, 1,
+            d > 8 ? 0xda7118 : h > 0 ? 0xfff9b4 : 0xffc22d)
+        }
+  }
+  if (body === 'wide') {
+    // Match the sprite generator's wheel openings, not a fixed wheelbase.
+    for (const axle of anchors.slice(0, 2))
+      for (let dx = -15; dx <= 15; dx++)
+        for (let dz = -5; dz <= 15; dz++) {
+          const r2 = dx * dx + dz * dz
+          if (r2 < 121 || r2 > 231) continue
+          const x = axle + 67.5 + dx, z = 10 + dz
+          const width = Math.min(31, span + 3)
+          const rivet = Math.abs(r2 - 174) < 14 && (dz === 0 || dz === 10 || dx === 0)
+          for (const side of [31 - width, 31 + width - 7]) {
+            box(x, side, z, 1, 7, 1, rivet ? 0xdce5ee : r2 > 195 ? 0x596477 : 0x242d40)
+          }
+        }
+  }
   if (body === 'skirt') {
     const yEdge = Math.round(track) + 5
     const start = rear + 44, length = Math.min(38, nose - start - 35)
@@ -183,14 +254,15 @@ function customize(pixels, id, { paint, body, tip }, track) {
         }
       }
   }
-  if (tip === 'dual') {
-    for (const y of [31 - span + 11, 31 + span - 12])
+  if (tip === 'dual' || tip === 'twincenter') {
+    const center = tip === 'twincenter'
+    for (const y of center ? [25, 36] : [31 - span + 11, 31 + span - 12])
       for (let j = -4; j <= 4; j++)
         for (let h = -4; h <= 4; h++) {
           const d = j * j + h * h
           if (d <= 16) {
             box(rear - 5, y + j, 6 + h, 6, 1, 1, h > 1 ? 0x647287 : dark)
-            box(rear - 6, y + j, 6 + h, 1, 1, 1, d < 8 ? 0x080d19 : h > 0 ? 0xe4f0ff : 0x8996ab)
+            box(rear - 6, y + j, 6 + h, 1, 1, 1, d < 8 ? 0x080d19 : h > 0 ? 0xe4f0ff : center ? 0x4a97c9 : 0x8996ab)
           }
         }
   }
@@ -259,8 +331,8 @@ export class Car {
   constructor(art, name, wheelName = name, visual = {}) {
     this.axles = axles[name] || [-42.5, 41.5, 23.5]
     const id = name.slice(8)
-    const modified = profiles[id] && [visual.paint, visual.body, visual.tip].some(v => v && v !== 'stock')
-    this.body = shell(art[name], 136, 62, 46, modified && ((px) => customize(px, id, visual, this.axles[2])))
+    const modified = profiles[id] && [visual.paint, visual.body, visual.tip, visual.decal].some(v => v && v !== 'stock')
+    this.body = shell(art[name], 136, 62, 46, modified && ((px) => customize(px, id, visual, this.axles)))
     this.wheels = [0, 1, 2, 3].map((i) => shell(art[wheelName + i], 21, 9, 21))
     const alloy = alloys[visual.wheels]
     if (alloy || name === 'vehicle-gc8') {

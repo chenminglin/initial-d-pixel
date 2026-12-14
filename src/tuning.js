@@ -7,6 +7,7 @@ const slots = [
   ['wheels', '轮毂', 'appearance', '保留原厂轮毂。'],
   ['body', '车身套件', 'appearance', '保留原厂车身轮廓。'],
   ['tip', '排气尾嘴', 'appearance', '保留原厂尾嘴。'],
+  ['decal', '车贴', 'appearance', '不叠加车贴，保留当前车漆和涂装。'],
   ['engine', '引擎', 'performance', '保留原厂动力和引擎声。'],
   ['gears', '齿比', 'performance', '保留原厂加速和极速。'],
   ['tires', '轮胎', 'performance', '保留原厂轮胎特性。'],
@@ -54,6 +55,7 @@ const effects = {
     response: { speed: -1.1, acceleration: 3.5 },
     torque: { acceleration: 3.7, speed: -1.5, drift: 1 },
     rev: { speed: 3, acceleration: -3 },
+    linear: { acceleration: 2, drift: 0.8, speed: -0.4 },
   },
   gears: {
     short: { speed: -0.5, acceleration: 7.5 },
@@ -61,6 +63,7 @@ const effects = {
     mountain: { speed: -0.8, acceleration: 4.5 },
     close: { speed: 0.6, acceleration: 2.1 },
     overdrive: { speed: 2, acceleration: -9 },
+    sprint: { acceleration: 6, drift: 0.4, speed: -1.6 },
   },
   tires: {
     grip: { grip: 3, drift: -4 },
@@ -69,6 +72,8 @@ const effects = {
     progressive: { grip: 1, drift: 2.5, acceleration: -1.6 },
     endurance: { speed: 0.8, grip: 1, drift: -2 },
     soft: { grip: 3.2, drift: -2, speed: -1 },
+    radial: { acceleration: -0.5, grip: 1.4, drift: 0.8 },
+    semislick: { grip: 3.1, drift: -1, acceleration: -2.5 },
   },
   chassis: {
     grip: { grip: 1.8, drift: -3 },
@@ -76,12 +81,14 @@ const effects = {
     balanced: { grip: 1.3, drift: 2, speed: -1 },
     lightweight: { acceleration: 0.5, drift: 1.9, grip: -1 },
     stiff: { grip: 1.7, drift: -1, speed: -0.6 },
+    compliant: { drift: 3, grip: 0.5, speed: -1.4 },
+    quick: { drift: 2.8, grip: -0.7, speed: -0.5 },
   },
 }
 
 export function tuneVehicle(vehicle, raw) {
   const tune = normalizeTune(vehicle.id, raw)
-  const { paint, wheels, body, tip, engine, exhaust, gears } = tune
+  const { paint, wheels, body, tip, decal, engine, exhaust, gears } = tune
   const delta = { speed: 0, acceleration: 0, grip: 0, drift: 0 }
   let performanceModified = false
   for (const [slot, choices] of Object.entries(effects)) {
@@ -96,5 +103,5 @@ export function tuneVehicle(vehicle, raw) {
     for (const stat of Object.keys(delta)) physics[stat] *= 1 + delta[stat] / 100
     Object.freeze(physics)
   }
-  return { tune, physics, visual: { paint, wheels, body, tip }, sound: { engine, exhaust, gears }, performanceModified }
+  return { tune, physics, visual: { paint, wheels, body, tip, decal }, sound: { engine, exhaust, gears }, performanceModified }
 }

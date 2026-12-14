@@ -147,17 +147,65 @@ def rims(m, opt, alloys, tire=False):
                 grooves=(np.cos((12 if opt=='drift' else 16)*(angle+phase))>.6)
                 if opt=='grip': grooves |= (y-18)%6==2
                 if opt=='soft': grooves = (y-18) in (7,17)
+                if opt=='semislick': grooves = (y-18) in (5,6,16,17)
+                if opt=='radial': grooves = (np.cos(18*angle)>.55) | ((y-18)%7==4)
                 if opt=='endurance':
                     grooves=(np.cos(13*(angle+.09*abs(y-29)))>.48) | (y==29)
                 m.v[carcass&(d2>(r-2)**2)&grooves]=color('151e2f')
         side={'grip':'88c5e3','drift':'db9867','touring':'a7c080','progressive':'76c7b4',
-              'endurance':'ffcc51','soft':'fa5167'}[opt]
+              'endurance':'ffcc51','soft':'fa5167','semislick':'d195fa','radial':'78efff'}[opt]
         y=17+depth
         m.v[(d2>=(r-3)**2)&(d2<=(r-1.8)**2)&(m.y==y)&(m.z>=20)]=color(side)
         m.v[(d2>=(r-7)**2)&(d2<=(r-5.6)**2)&(m.y==y)]=color('59697e')
 
+def decal(m,opt):
+    # A nearly upright vinyl sheet with a curled lower-right backing corner.
+    m.angle=.35
+    dx,dz=m.x-67,m.z-21
+    folded=dx-dz
+    paper=(abs(dx)<=18)&(abs(dz)<=18)&(folded<=26)
+    m.v[paper&(m.y>=25)&(m.y<=28)]=color('9caec1')
+    face=paper&(m.y==29)
+    m.v[face]=color('eef6ff')
+    inner=face&(abs(dx)<=16)&(abs(dz)<=16)
+    if opt=='stripe':
+        m.v[inner]=color('334059')
+        stripe=abs(dx-dz*.41)
+        m.v[inner&(stripe<=11)]=color('101827')
+        m.v[inner&(stripe>=2)&(stripe<=9)]=color('ffbd2e')
+    elif opt=='checker':
+        m.v[inner&(((dx+16)//8+(dz+16)//8)%2==0)]=color('182137')
+    else:
+        m.v[inner]=color('3b516c')
+        radius=dx*dx+dz*dz
+        m.v[inner&(radius<=16**2)]=color('ed3e46')
+        m.v[inner&(radius<=13**2)]=color('fff6de')
+        seven=((dz>=5)&(dz<=9)&(abs(dx)<=8))|((abs(dx-dz*.6)<=2.7)&(dz>=-10)&(dz<=8))
+        m.v[inner&seven]=color('111826')
+    for i in range(10):
+        m.box(75,30,3+i,1+i,2,1,'b3c6d7' if i<8 else 'f2fdff')
+
 def body(m, opt):
-    if opt=='canards':
+    if opt=='fog':
+        m.angle=.31
+        m.block(41,17,4,53,14,6,'344052')
+        for x in (54,80):
+            m.disk(x,20,19,12,13,'48586c','8898b2')
+            m.disk(x,32,19,3,11,'8d6534','ff9933')
+            m.disk(x,35,19,1,8,'ffc73c','ffd557')
+            m.box(x-5,36,21,9,1,3,'fff9c1')
+    elif opt=='wide':
+        m.angle=.42
+        for y in (13,33):
+            for i in range(49):
+                t=math.pi*i/48
+                x,z=round(67+21*math.cos(t)),round(7+20*math.sin(t))
+                m.block(x-4,y,z,9,11,8,'455574')
+            for i in range(7):
+                t=math.pi*i/6
+                x,z=round(67+21*math.cos(t)),round(7+20*math.sin(t))
+                m.box(x-1,y+11,z+2,3,2,3,'d0e3eb')
+    elif opt=='canards':
         for y in (13,35):
             m.block(49,y,5,6,14,18,'556780')
             for z in (5,16):
@@ -205,7 +253,13 @@ def body(m, opt):
 
 def tip(m,opt):
     m.angle=.82
-    if opt=='quad':
+    if opt=='twincenter':
+        m.angle=1.04
+        m.tube(42,30,15,20,8,'697a8e')
+        for y in (19,41):
+            m.tube(56,y,15,26,10,'b2c1cc',7)
+            m.tube(77,y,15,8,11,'416fb8',8)
+    elif opt=='quad':
         m.angle=1.07
         for y in (8,21,39,52):
             m.tube(51,y,15,24,5,'627893')
@@ -242,6 +296,13 @@ def engine(m,opt):
     fast=opt=='response'
     m.block(47,17,5,41,31,9,'566c87')
     m.block(50,18,14,34,27,8,'8ea2b8')
+    if opt=='linear':
+        m.block(49,18,22,36,19,10,'286eb9')
+        for x in range(53,83,6):
+            m.block(x,20,32,3,14,2,'a2e9f8')
+        m.tube(52,43,23,35,6,'a3b9cc',3)
+        m.block(80,19,12,10,10,14,'445572')
+        return
     if opt=='torque':
         m.block(49,16,22,36,30,8,'cb8036')
         for x in (51,59,67,75):
@@ -274,7 +335,7 @@ def gears(m,opt):
     a,b,c={
         'short':(15,9,'d2a06a'),'long':(10,15,'8fafd2'),
         'close':(13,12,'6abbaf'),'mountain':(16,8,'a69ac6'),
-        'overdrive':(8,17,'e79a4f')
+        'overdrive':(8,17,'e79a4f'),'sprint':(17,7,'f5595a')
     }[opt]
     m.angle=.5
     m.disk(54,24,18,8,a,'788da8','bdc8d6',10,4)
@@ -283,6 +344,25 @@ def gears(m,opt):
     m.disk(77,36,16,2,b-3,'758ba6',shade(c,.76),0,3)
 
 def chassis(m,opt):
+    if opt=='quick':
+        m.angle=.44
+        for y in (14,42):m.block(41,y,6,52,7,6,'647893')
+        for i in range(46):
+            for y in (15+round(i*.6),42-round(i*.6)):
+                m.box(42+i,y,12,7,6,5,'37ccbb')
+                m.box(42+i,y,17,7,6,1,'8cf8d8')
+        for x in (42,85):
+            for y in (14,42):m.block(x,y,16,7,7,4,'b5d2e5')
+        return
+    if opt=='compliant':
+        m.angle=.47
+        for y in (19,40):
+            m.tube(45,y,12,44,4,'acbad5')
+            for x in range(52,82):
+                t=math.tau*x/9
+                m.box(x,y+round(7*math.cos(t)),12+round(7*math.sin(t)),2,4,4,'de6968' if math.sin(t)<0 else 'ff9a8d')
+            for x in (49,81):m.tube(x,y,13,3,9,'546b87')
+        return
     if opt=='stiff':
         m.angle=.43
         m.tube(41,21,12,52,4,'e34054')
@@ -311,6 +391,18 @@ def chassis(m,opt):
                 m.box(x,y,z,1,2,2,shade(c,1.12 if z>12 else .73))
 
 def exhaust(m,opt):
+    if opt=='metallic':
+        m.tube(41,29,14,53,5,'7c96ac',3)
+        m.tube(49,29,14,32,9,'c0d5f8')
+        for x in (49,55,74,80):m.tube(x,29,14,3,11,'697da5')
+        m.tube(86,29,14,9,7,'a3c7df',4)
+        return
+    if opt=='dry':
+        m.tube(47,29,14,40,5,'a89277',3)
+        m.tube(54,29,14,20,10,'414d65')
+        m.tube(55,29,14,5,11,'f3a643')
+        m.tube(76,29,14,12,8,'b48463',5)
+        return
     if opt=='rasp':
         for y in (20,38):
             m.tube(43,y,14,49,5,'8eacc2',3)

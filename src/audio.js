@@ -14,9 +14,12 @@ const engineMods = new Map([
   ['sport', { pull: 1.1, cutoff: 1.07 }],
   ['response', { base: 3, pull: 1.04, cutoff: 1.23, bite: 0.045 }],
   ['torque', { base: -3, pull: 0.94, cutoff: 0.88, bite: 0.07 }],
+  ['linear', { base: 1, pull: 1.02, cutoff: 0.96, bite: -0.025 }],
   ['rev', { base: 2, pull: 1.17, cutoff: 1.16, bite: 0.025 }],
 ])
 const exhausts = {
+  metallic: { base: -1, cutoff: 1.29, bite: 0.15, overtone: 2.75, decay: 0.095 },
+  dry: { base: 2, cutoff: 1.06, bite: 0.08, overtone: 2, decay: 0.018 },
   rasp: { base: 1, cutoff: 1.38, bite: 0.16, overtone: 3 },
   smooth: { base: -5, cutoff: 0.69, bite: 0.045, overtone: 1.5 },
   stock: { base: 0, cutoff: 1, bite: 0 },
@@ -36,6 +39,7 @@ export function engineVoice(vehicleId, parts = {}) {
     cutoff: engine.cutoff * exhaust.cutoff * (mod.cutoff ?? 1),
     bite: Math.max(0.018, Math.min(0.48, engine.bite + exhaust.bite + (mod.bite ?? 0))),
     overtone: exhaust.overtone || engine.overtone,
+    decay: exhaust.decay ?? 0.05,
   }
 }
 
@@ -155,7 +159,7 @@ export class Sound {
     const throttle = rise * (0.32 + 0.68 * load)
     // Boosts add weight to the existing motor, not a separate hiss or whistle.
     this.engineFilter.frequency.setTargetAtTime(voice.cutoff * (1 + 1.13 * throttle) * (1 - 0.12 * punch), now, 0.04)
-    this.harmonicGain.gain.setTargetAtTime(voice.bite * (0.68 + 0.72 * throttle) + 0.072 * punch, now, 0.05)
+    this.harmonicGain.gain.setTargetAtTime(voice.bite * (0.68 + 0.72 * throttle) + 0.072 * punch, now, voice.decay ?? 0.05)
     return (0.041 + throttle * 0.024) * (1 - 0.58 * shift) * (1 + 0.48 * punch)
   }
   audition(vehicleId, parts) {

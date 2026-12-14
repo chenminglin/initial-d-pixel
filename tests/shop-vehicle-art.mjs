@@ -1,6 +1,7 @@
 // Source-only check using the same Pillow dependency as the art generators.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { World } from '../src/world.js'
 import { Car } from '../src/cars.js'
 import { VEHICLES } from '../src/vehicles.js'
 
@@ -41,9 +42,33 @@ for (const name of names) {
     const n = Math.min(diff(stock, a, angle), diff(stock, b, angle), diff(a, b, angle))
     results.push({ name, slot, n })
   }
-  for (const tip of ['center', 'quad']) {
+  const world = Object.assign(Object.create(World.prototype), { carArt: art, garageModels: new Map() })
+  const id = name.slice(8)
+  const preview = visual => world.modelFor(id, visual)
+  assert.equal(preview({}), preview({ decal: 'stock' }))
+  assert.equal(diff(preview({ paint: 'violet' }), preview({ paint: 'violet', decal: 'stock' }), -.6), 0)
+  for (const base of [{}, { paint: 'violet', body: 'wide' },
+    ...(['ae86', 'fd3s'].includes(id) ? [{ paint: 'livery', body: 'special' }] : [])]) {
+    const previous = [preview(base)]
+    for (const decal of ['number', 'stripe', 'checker']) {
+      const car = preview({ ...base, decal })
+      assert.equal(car, preview({ ...base, decal }))
+      assert.deepEqual(car.axles, stock.axles)
+      assert.deepEqual(car.body.points, previous[0].body.points)
+      const n = Math.min(...previous.map(other => diff(other, car, .6)))
+      results.push({ name, slot: decal, n })
+      previous.push(car)
+    }
+  }
+  for (const [body, angle] of [['fog', Math.PI / 2], ['wide', 0]]) {
+    results.push({ name, slot: body, n: diff(stock, preview({ body }), angle) })
+  }
+  for (const tip of ['center', 'quad', 'twincenter']) {
     const a = model({ body: 'diffuser' }), b = model({ body: 'diffuser', tip })
     results.push({ name, slot: tip, n: diff(a, b, -Math.PI / 2) })
+    if (tip === 'twincenter')
+      for (const other of ['center', 'dual', 'quad'])
+        assert.ok(diff(b, model({ body: 'diffuser', tip: other }), -Math.PI / 2) >= 4)
   }
 }
 for (const result of results) assert.ok(result.n >= 4, JSON.stringify(result))

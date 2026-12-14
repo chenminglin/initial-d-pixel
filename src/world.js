@@ -112,7 +112,7 @@ export class World {
   modelFor(id, visual) {
     const key = VEHICLES.some((car) => car.id === id) ? id : DEFAULT_VEHICLE.id
     if (visual) {
-      const parts = [visual.paint, visual.wheels, visual.body, visual.tip]
+      const parts = [visual.paint, visual.wheels, visual.body, visual.tip, visual.decal]
       if (parts.some(part => part && part !== 'stock')) {
         // Keep just one tuned preview. Active races hold their own reference.
         const signature = JSON.stringify([key, ...parts])
