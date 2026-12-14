@@ -133,7 +133,7 @@ def rims(m, opt, alloys, tire=False):
         d2=(m.x-66.5)**2+(m.z-20.5)**2
         m.v[(d2>193)&(d2<230)&(m.y==38)&(m.z>=20)]=color(hi)
     else:
-        r, depth = (19,25) if opt=='grip' else (19,21) if opt=='touring' else (18,23)
+        r, depth = (19,25) if opt in ('grip','soft') else (19,21) if opt=='touring' else (18,23)
         d2=(m.x-67)**2+(m.z-20)**2
         angle=np.arctan2(m.z-20,m.x-67)
         for y in range(18,18+depth):
@@ -146,14 +146,34 @@ def rims(m, opt, alloys, tire=False):
                 phase=(y-18)*(.115 if opt in ('touring','progressive') else .07)
                 grooves=(np.cos((12 if opt=='drift' else 16)*(angle+phase))>.6)
                 if opt=='grip': grooves |= (y-18)%6==2
+                if opt=='soft': grooves = (y-18) in (7,17)
+                if opt=='endurance':
+                    grooves=(np.cos(13*(angle+.09*abs(y-29)))>.48) | (y==29)
                 m.v[carcass&(d2>(r-2)**2)&grooves]=color('151e2f')
-        side={'grip':'88c5e3','drift':'db9867','touring':'a7c080','progressive':'76c7b4'}[opt]
+        side={'grip':'88c5e3','drift':'db9867','touring':'a7c080','progressive':'76c7b4',
+              'endurance':'ffcc51','soft':'fa5167'}[opt]
         y=17+depth
         m.v[(d2>=(r-3)**2)&(d2<=(r-1.8)**2)&(m.y==y)&(m.z>=20)]=color(side)
         m.v[(d2>=(r-7)**2)&(d2<=(r-5.6)**2)&(m.y==y)]=color('59697e')
 
 def body(m, opt):
-    if opt=='wing':
+    if opt=='canards':
+        for y in (13,35):
+            m.block(49,y,5,6,14,18,'556780')
+            for z in (5,16):
+                for i in range(28):
+                    # Swept blade with polished leading edge and a red end cap.
+                    m.box(54+i,y+i//4,z+i//5,1,16-i//3,4,'364862')
+                    m.box(54+i,y+i//4,z+i//5+4,1,16-i//3,1,'94b5d6' if i<21 else 'ff414a')
+                    if i>=21:m.box(54+i,y+i//4,z+i//5,1,16-i//3,4,'e5374d')
+    elif opt=='diffuser':
+        m.angle=.94
+        m.block(49,6,14,33,48,5,'374357')
+        m.box(81,6,17,2,48,2,'f54258')
+        for y in (6,17,28,39,50):
+            m.block(58,y,4,26,4,10,'7185a0')
+            m.box(83,y,4,1,4,10,'b5cada')
+    elif opt=='wing':
         m.box(61,12,4,14,36,3,'303b51')
         for y in (15,39):
             m.block(64,y,6,6,6,16,'6a8199')
@@ -185,7 +205,21 @@ def body(m, opt):
 
 def tip(m,opt):
     m.angle=.82
-    if opt=='carbon':
+    if opt=='quad':
+        m.angle=1.07
+        for y in (8,21,39,52):
+            m.tube(51,y,15,24,5,'627893')
+            m.tube(70,y,15,13,6,'b8c5d1',4)
+    elif opt=='center':
+        m.angle=1.0
+        m.tube(43,30,15,21,7,'73869b')
+        for z in range(6,25):
+            bevel=max(0,abs(z-15)-5)
+            m.box(61,11+bevel,z,25,38-2*bevel,1,'96afc2' if z<20 else 'cee6ef')
+            if 9<=z<=21:
+                inset=4+max(0,abs(z-15)-3)
+                m.box(85,11+inset,z,1,38-2*inset,1,'111d32')
+    elif opt=='carbon':
         m.tube(44,29,15,24,6,'65758f')
         m.block(61,18,9,25,23,13,'38465c')
         m.v[12:19,21:38,83:86]=0
@@ -208,6 +242,22 @@ def engine(m,opt):
     fast=opt=='response'
     m.block(47,17,5,41,31,9,'566c87')
     m.block(50,18,14,34,27,8,'8ea2b8')
+    if opt=='torque':
+        m.block(49,16,22,36,30,8,'cb8036')
+        for x in (51,59,67,75):
+            m.block(x,25,29,5,20,5,'ffd785')
+            m.block(x,44,12,5,9,20,'9dacc2')
+        m.disk(86,32,15,10,10,'54647d','859eb9',0,4)
+        return
+    if opt=='rev':
+        for y in (17,35):
+            m.block(49,y,22,36,11,9,'7546b6')
+            m.block(51,y+3,31,31,4,2,'dbc2fc')
+        for x in (53,62,71,80):
+            m.block(x,28,22,6,7,14,'96b7d2')
+            m.box(x+1,29,36,4,5,1,'273b57')
+        m.tube(74,41,16,17,6,'95a7c1',3)
+        return
     m.block(52,20,22,30,23,7,'438e99' if fast else 'b14642')
     for y in (23,29,35):
         m.box(54,y,29,23,2,1,'83c7d3' if fast else 'ef8070')
@@ -223,7 +273,8 @@ def engine(m,opt):
 def gears(m,opt):
     a,b,c={
         'short':(15,9,'d2a06a'),'long':(10,15,'8fafd2'),
-        'close':(13,12,'6abbaf'),'mountain':(16,8,'a69ac6')
+        'close':(13,12,'6abbaf'),'mountain':(16,8,'a69ac6'),
+        'overdrive':(8,17,'e79a4f')
     }[opt]
     m.angle=.5
     m.disk(54,24,18,8,a,'788da8','bdc8d6',10,4)
@@ -232,6 +283,14 @@ def gears(m,opt):
     m.disk(77,36,16,2,b-3,'758ba6',shade(c,.76),0,3)
 
 def chassis(m,opt):
+    if opt=='stiff':
+        m.angle=.43
+        m.tube(41,21,12,52,4,'e34054')
+        for x in (43,85):
+            m.block(x,20,9,6,26,7,'d4384a')
+            m.disk(x+3,42,12,6,7,'7898b0','b3cddb',0,3)
+        for x in (52,76):m.tube(x,21,12,7,7,'9baec5')
+        return
     c={'grip':'6cb5dd','drift':'eea759','balanced':'91c291','lightweight':'9b9bcf'}[opt]
     if opt=='lightweight':
         for y in (20,42):m.block(43,y,6,48,5,7,'566b86')
@@ -247,11 +306,23 @@ def chassis(m,opt):
         m.tube(78,22,12,2,9,'7e97af')
         for x in range(50,78):
             for a in range(12):
-                th=math.tau*(a/12+x/(5.8 if opt=='grip' else 7.5 if opt=='balanced' else 9))
+                th=math.tau*(a/12+x/(5.8 if opt in ('grip','soft') else 7.5 if opt=='balanced' else 9))
                 y,z=round(22+8*math.cos(th)),round(12+8*math.sin(th))
                 m.box(x,y,z,1,2,2,shade(c,1.12 if z>12 else .73))
 
 def exhaust(m,opt):
+    if opt=='rasp':
+        for y in (20,38):
+            m.tube(43,y,14,49,5,'8eacc2',3)
+            m.tube(53,y,14,25,8,'b65645')
+            for x in (55,63,71):m.tube(x,y,14,3,9,'efb06b')
+        return
+    if opt=='smooth':
+        m.tube(42,30,14,52,5,'9aaabc',3)
+        for y in (24,36):m.tube(52,y,14,29,10,'518c9e')
+        m.block(52,23,5,29,14,19,'75aabb')
+        for x in (56,74):m.box(x,20,24,3,19,1,'c3e4e8')
+        return
     c={'street':'748da7','race':'b78573','quiet':'88a9ad','resonant':'9a8bb7','deep':'7788b1'}[opt]
     wide=opt in ('quiet','deep')
     m.angle=.85

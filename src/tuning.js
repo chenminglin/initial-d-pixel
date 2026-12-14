@@ -52,24 +52,30 @@ const effects = {
   engine: {
     sport: { speed: 2.2, acceleration: 3, grip: -2.5 },
     response: { speed: -1.1, acceleration: 3.5 },
+    torque: { acceleration: 3.7, speed: -1.5, drift: 1 },
+    rev: { speed: 3, acceleration: -3 },
   },
   gears: {
     short: { speed: -0.5, acceleration: 7.5 },
     long: { speed: 1.3, acceleration: -8 },
     mountain: { speed: -0.8, acceleration: 4.5 },
     close: { speed: 0.6, acceleration: 2.1 },
+    overdrive: { speed: 2, acceleration: -9 },
   },
   tires: {
     grip: { grip: 3, drift: -4 },
     drift: { grip: -2, drift: 6 },
     touring: { grip: 1.8, drift: 1.4, acceleration: -1.5 },
     progressive: { grip: 1, drift: 2.5, acceleration: -1.6 },
+    endurance: { speed: 0.8, grip: 1, drift: -2 },
+    soft: { grip: 3.2, drift: -2, speed: -1 },
   },
   chassis: {
     grip: { grip: 1.8, drift: -3 },
     drift: { grip: -1.5, drift: 4 },
     balanced: { grip: 1.3, drift: 2, speed: -1 },
     lightweight: { acceleration: 0.5, drift: 1.9, grip: -1 },
+    stiff: { grip: 1.7, drift: -1, speed: -0.6 },
   },
 }
 

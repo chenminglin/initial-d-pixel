@@ -59,7 +59,29 @@ const expandedParts = [
   item('exhaust', 'resonant', '共鸣排气', 260, '中低频更饱满，尾音更粗，不改变性能。',
     '完成 1 场四车赛', p => p.group >= 1),
 ]
-export const NEW_EQUIPMENT_IDS = Object.freeze(expandedParts.map(part => part.id))
+const mountainSeries = [
+  item('paint', 'violet', '霓虹紫车漆', 120, '高饱和的紫色，衬出车窗与车身的明暗反差。'),
+  item('paint', 'amber', '琥珀黄车漆', 90, '金黄中带一点橙，搭深色轮圈更醒目。'),
+  item('wheels', 'crimson', '绯红轮毂', 100, '鲜红轮圈配深红阴影，与黑色轮胎形成强烈对比。'),
+  item('wheels', 'mint', '薄荷绿轮毂', 120, '浅绿轮圈带冷白高光，适合深色车漆。'),
+  item('body', 'canards', '前杠导流翼', 180, '前杠两侧各伸出两片红尖小翼，仅改变外观。'),
+  item('body', 'diffuser', '后扩散器', 280, '车尾下方加装带红边的金属导流鳍，仅改变外观。'),
+  item('tip', 'center', '中置尾嘴', 110, '车尾中央换上宽扁的镀铬尾嘴，不改声浪。'),
+  item('tip', 'quad', '四出尾嘴', 320, '车尾左右各装一对圆形镀铬尾嘴，不改声浪。',
+    '累计完成 2 场四车赛', p => p.group >= 2),
+  item('engine', 'torque', '低转扭矩引擎', 300, '加速 +3.7%、极速 −1.5%、漂移 +1%，适合发夹弯出弯。'),
+  item('engine', 'rev', '高转竞速引擎', 560, '极速 +3%、加速 −3%，长直道更占优势。',
+    '累计获胜 3 场', p => p.wins >= 3),
+  item('gears', 'overdrive', '高速超比齿组', 360, '极速 +2%、加速 −9%，适合少刹车的高速路段。',
+    '完赛 2 条不同赛道', p => p.courses.length >= 2),
+  item('tires', 'endurance', '耐力公路胎', 120, '极速 +0.8%、抓地 +1%、漂移 −2%，适合高速缓弯。'),
+  item('tires', 'soft', '软配方抓地胎', 230, '抓地 +3.2%、漂移 −2%、极速 −1%，适合贴线过弯。'),
+  item('chassis', 'stiff', '强化防倾底盘', 380, '抓地 +1.7%、漂移 −1%、极速 −0.6%。',
+    '累计 2 场零撞墙完赛', p => p.clean >= 2),
+  item('exhaust', 'rasp', '高频脉冲排气', 180, '高频脉冲清晰，声浪更有颗粒感，不改变性能。'),
+  item('exhaust', 'smooth', '绵密低鸣排气', 120, '低频连贯柔和，收敛高音，不改变性能。'),
+]
+export const NEW_EQUIPMENT_IDS = Object.freeze(mountainSeries.map(part => part.id))
 
 export const EQUIPMENT = Object.freeze([
   item('paint', 'jade', '翡翠绿车漆', 100, '深绿色车身，保留原有细节。',
@@ -80,6 +102,7 @@ export const EQUIPMENT = Object.freeze([
     '困难难度完赛', p => p.hard >= 1),
   ...legacyParts,
   ...expandedParts,
+  ...mountainSeries,
 ])
 
 const maxCredits = 9999999

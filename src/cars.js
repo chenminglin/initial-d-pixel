@@ -86,6 +86,30 @@ function customize(pixels, id, { paint, body, tip }, track) {
       box(start, y, 7, length, 4, 1, edge)
     }
   }
+  if (body === 'canards') {
+    // Two swept planes per bumper corner, mirrored about the centreline.
+    for (const tier of [0, 1])
+      for (let i = 0; i < 12; i++) {
+        const y = span - 10 + i, z = 3 + tier * 6 + Math.floor(i / 3)
+        const end = nose + 7 - tier * 2 - Math.floor(i / 2)
+        for (const side of [30 - y, 31 + y]) {
+          box(nose - 9, side, z, end - nose + 9, 1, 3, dark)
+          box(end - 3, side, z + 2, 3, 1, 1, i >= 9 ? 0xff4945 : 0x9fbcd8)
+        }
+      }
+  }
+  if (body === 'diffuser') {
+    box(rear - 3, 31 - span, 3, 12, span * 2, 5, dark)
+    box(rear - 3, 31 - span, 7, 2, span * 2, 1, 0xe33142)
+    // Recess the vanes behind the exhaust outlets so kits can be combined.
+    for (const gap of [4, 12, span - 2])
+      for (const side of [29 - gap, 31 + gap])
+        for (let z = 1; z < 7; z++) {
+          const x = rear - 5 + Math.floor(z / 3)
+          box(x, side, z, 13, 2, 1, 0x333e50)
+          box(x, side, z, 1, 2, 1, edge)
+        }
+  }
   if (body === 'lip' || special) {
     box(nose - 8, 31 - span, 2, 15, span * 2, 4, dark)
     box(nose + 5, 31 - span, 5, 2, span * 2, 1, edge)
@@ -122,6 +146,25 @@ function customize(pixels, id, { paint, body, tip }, track) {
       for (let h = 0; h < 5; h++)
         box(rear + 10 + sweep - h, y, deck - 1 + h, 7, 1, 1, h === 4 ? edge : pigment)
     }
+  }
+  if (tip === 'center') {
+    // A wide, chamfered single outlet with a machined upper lip.
+    for (let z = 3; z <= 10; z++) {
+      const half = Math.min(10, z + 5, 18 - z)
+      box(rear - 7, 31 - half, z, 11, half * 2, 1, z >= 8 ? 0xb8d6ed : edge)
+      if (z > 3 && z < 9) box(rear - 7, 33 - half, z, 1, half * 2 - 4, 1, 0x080d19)
+    }
+  }
+  if (tip === 'quad') {
+    for (const gap of [span - 14, span - 6])
+      for (const y of [30 - gap, 31 + gap])
+        for (let j = -3; j <= 3; j++)
+          for (let h = -3; h <= 3; h++) {
+            const d = j * j + h * h
+            if (d > 11) continue
+            box(rear - 6, y + j, 6 + h, 9, 1, 1, h > 1 ? edge : dark)
+            box(rear - 7, y + j, 6 + h, 1, 1, 1, d < 5 ? 0x080d19 : h > 0 ? 0xedfaff : 0x97acca)
+          }
   }
   if (tip === 'carbon') {
     const y = 31 + span - 15

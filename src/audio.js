@@ -10,7 +10,15 @@ const engines = {
   fc3s: { ...stockVoice, base: 50, pull: 1.9, ripple: 1.25, wobble: 1, cutoff: 470, bite: 0.18, overtone: 2.5, wave: 'triangle' },
   gc8: { ...stockVoice, base: 34, pull: 1.58, wobble: 3.6, cutoff: 325, bite: 0.2, overtone: 1.5 },
 }
+const engineMods = new Map([
+  ['sport', { pull: 1.1, cutoff: 1.07 }],
+  ['response', { base: 3, pull: 1.04, cutoff: 1.23, bite: 0.045 }],
+  ['torque', { base: -3, pull: 0.94, cutoff: 0.88, bite: 0.07 }],
+  ['rev', { base: 2, pull: 1.17, cutoff: 1.16, bite: 0.025 }],
+])
 const exhausts = {
+  rasp: { base: 1, cutoff: 1.38, bite: 0.16, overtone: 3 },
+  smooth: { base: -5, cutoff: 0.69, bite: 0.045, overtone: 1.5 },
   stock: { base: 0, cutoff: 1, bite: 0 },
   street: { base: -5, cutoff: 0.76, bite: 0.15 },
   race: { base: -2, cutoff: 1.65, bite: 0.23 },
@@ -21,13 +29,12 @@ const exhausts = {
 export function engineVoice(vehicleId, parts = {}) {
   const engine = engines[vehicleId] || stockVoice
   const exhaust = exhausts[parts.exhaust] || exhausts.stock
-  const sport = parts.engine === 'sport'
-  const response = parts.engine === 'response'
+  const mod = engineMods.get(parts.engine) ?? {}
   return {
-    ...engine, base: engine.base + exhaust.base + (response ? 3 : 0),
-    pull: engine.pull * (sport ? 1.1 : response ? 1.04 : 1),
-    cutoff: engine.cutoff * exhaust.cutoff * (sport ? 1.07 : response ? 1.23 : 1),
-    bite: Math.max(0.018, Math.min(0.48, engine.bite + exhaust.bite + (response ? 0.045 : 0))),
+    ...engine, base: engine.base + exhaust.base + (mod.base ?? 0),
+    pull: engine.pull * (mod.pull ?? 1),
+    cutoff: engine.cutoff * exhaust.cutoff * (mod.cutoff ?? 1),
+    bite: Math.max(0.018, Math.min(0.48, engine.bite + exhaust.bite + (mod.bite ?? 0))),
     overtone: exhaust.overtone || engine.overtone,
   }
 }

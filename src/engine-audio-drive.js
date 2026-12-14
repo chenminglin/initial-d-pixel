@@ -20,8 +20,10 @@ export class EngineAudioDrive {
     this.idle = idle
     this.ceiling = ceiling
     const gearingScale = gearing === 'short' ? 0.9 : gearing === 'long' ? 1.1 : gearing === 'mountain' ? 0.95 : 1
+    const gearSteps = gearing === 'close' ? [1, .99, .97, .95, .93, .92]
+      : gearing === 'overdrive' ? [1, 1.02, 1.05, 1.1, 1.14, 1.18] : null
     this.limits = shiftSpeeds.map((s, i) => s * ratio *
-      (gearing === 'close' ? [1, .99, .97, .95, .93, .92][i] : gearingScale))
+      (gearSteps?.[i] ?? gearingScale))
   }
 
   update({ speed, time, drifting = false, nitro = false }) {

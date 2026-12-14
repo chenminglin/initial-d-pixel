@@ -167,3 +167,49 @@ test('new parts use real visual and racing options, and all legal combinations f
     assert.deepEqual(performance.sound, { engine: 'response', gears: 'close', exhaust: 'stock' })
   }
 })
+
+test('new engine, transmission and handling parts trade pace against control as advertised', () => {
+  const specs = [
+    ['engine', 'torque', { speed: -1.5, acceleration: 3.7, drift: 1 }],
+    ['engine', 'rev', { speed: 3, acceleration: -3 }],
+    ['gears', 'overdrive', { speed: 2, acceleration: -9 }],
+    ['tires', 'endurance', { speed: .8, grip: 1, drift: -2 }],
+    ['tires', 'soft', { speed: -1, grip: 3.2, drift: -2 }],
+    ['chassis', 'stiff', { speed: -.6, grip: 1.7, drift: -1 }],
+  ]
+  for (const car of VEHICLES) {
+    for (const [slot, option, changes] of specs) {
+      const setup = tuneVehicle(car, { [slot]: option })
+      assert.equal(setup.performanceModified, true)
+      for (const [stat, value] of Object.entries(car.physics)) {
+        assert.equal(setup.physics[stat], value * (1 + (changes[stat] ?? 0) / 100))
+      }
+    }
+  }
+})
+
+test('new cosmetic and exhaust sets preserve stock performance, distinct tones and shift points', async () => {
+  const { engineVoice } = await import('../src/audio.js')
+  const { EngineAudioDrive } = await import('../src/engine-audio-drive.js')
+  for (const car of VEHICLES) {
+    const original = engineVoice(car.id)
+    for (const [exhaust, visual] of [
+      ['rasp', { paint: 'violet', wheels: 'crimson', body: 'canards', tip: 'center' }],
+      ['smooth', { paint: 'amber', wheels: 'mint', body: 'diffuser', tip: 'quad' }],
+    ]) {
+      const setup = tuneVehicle(car, { ...visual, exhaust })
+      assert.deepEqual(setup.visual, visual)
+      assert.equal(setup.performanceModified, false)
+      assert.equal(setup.physics, car.physics)
+      const voice = engineVoice(car.id, setup.sound)
+      assert.equal(voice.pull, original.pull)
+      assert.ok(exhaust === 'rasp' ? voice.cutoff > original.cutoff : voice.cutoff < original.cutoff)
+    }
+    assert.ok(engineVoice(car.id, { engine: 'torque' }).pull < original.pull)
+    assert.ok(engineVoice(car.id, { engine: 'rev' }).pull > original.pull)
+    const highway = new EngineAudioDrive(car.id, 'overdrive')
+    const standard = new EngineAudioDrive(car.id)
+    assert.equal(highway.limits[0], standard.limits[0])
+    assert.ok(highway.limits.at(-1) > standard.limits.at(-1))
+  }
+})
