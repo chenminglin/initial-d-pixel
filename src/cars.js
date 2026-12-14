@@ -1,4 +1,5 @@
 import { canvas, cos, sin, round } from './draw.js'
+import { paints, alloys } from './part-palette.js'
 
 // Same paint and lower-panel pigments as tools/initial-d-cars.py. Match
 // generated shades exactly so glass, lamps, door lettering and trim survive.
@@ -16,15 +17,6 @@ const profiles = {
   ap1: [0x324f7e, 0x212d51, 4, 134],
   gc8: [0x3154a8, 0x20356b, 2, 134],
   ea11r: [0xc74442, 0x8e262b, 18, 119],
-}
-const paints = { midnight: 0x304879, ivory: 0xffecd0, crimson: 0xd52b48, jade: 0x19936f, sunset: 0xf26a2a, steel: 0x708296 }
-const alloys = {
-  graphite: [0x747b87, 0x424954, 0xd5ddeb],
-  silver: [0xe1ebfc, 0x9caebe, 0xffffff],
-  bronze: [0xd88846, 0xaa5722, 0xffdc86],
-  ice: [0xa4d9ef, 0x5182a3, 0xeeffff],
-  white: [0xf8f6ec, 0xa2a6b1, 0xfffffd],
-  champagne: [0xd6b679, 0x8c6944, 0xffe8b4],
 }
 // RGB to little-endian RGBA with the generator's blue-channel lift.
 function tint(rgb, k = 1, lift = 0) {
