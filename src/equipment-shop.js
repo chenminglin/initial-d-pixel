@@ -1,7 +1,8 @@
 import { EQUIPMENT, NEW_EQUIPMENT_IDS, equipmentStatus } from './garage-economy.js'
-import { productArt } from './equipment-art.js'
+import { columns, rows, shopArtIds } from './equipment-art.js'
 
 const byId = id => document.getElementById(id)
+const shopArtCells = new Map(shopArtIds.map((id, i) => [id, i]))
 const guidance = '购买后，在车手页点「改装我的车」安装。'
 const slotNames = {
   paint: '车漆', wheels: '轮毂', body: '车身套件', tip: '尾嘴', engine: '引擎',
@@ -53,7 +54,17 @@ export class EquipmentShop {
       const art = document.createElement('span')
       art.className = 'shop-product-art'
       art.setAttribute('aria-hidden', 'true')
-      art.innerHTML = productArt(item)
+      const cell = shopArtCells.get(item.id)
+      if (cell !== undefined) {
+        const sprite = document.createElement('span')
+        sprite.className = 'shop-part-sprite'
+        sprite.style.backgroundImage = 'url("./art/shop-parts.png")'
+        sprite.style.backgroundSize = (columns * 100) + '% ' + (rows * 100) + '%'
+        sprite.style.backgroundPosition =
+          (cell % columns) * 100 / (columns - 1) + '% ' +
+          Math.floor(cell / columns) * 100 / Math.max(1, rows - 1) + '%'
+        art.appendChild(sprite)
+      }
       card.append(art, name, price, effect, requirement, buy)
       this.list.appendChild(card)
       return { card, item, buy }
