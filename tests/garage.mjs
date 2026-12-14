@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { pathToFileURL } from 'node:url'
+
+const launchOptions = process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {}
+const browser = await chromium.launch(launchOptions)
+const url = pathToFileURL('dist-minitool/index.html').href
+const ids = ['ae86', 'fc3s', 'fd3s', 'r32', 's13', 'eg6']
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, offline: true, reducedMotion: 'reduce' })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('request', (request) => {
+    if (!request.url().startsWith('file:') && !request.url().startsWith('data:')) errors.push(request.url())
+  })
+  const mode = () => page.locator('#game').getAttribute('data-mode')
+  const selected = () => page.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle')
+  await page.goto(url)
+  await page.locator('#start:enabled').waitFor()
+  await page.keyboard.press('Space')
+  assert.equal(await mode(), 'garage')
+  assert.equal(await selected(), 'ae86')
+  const fingerprints = new Set()
+  const ratings = new Set()
+  for (const id of ids) {
+    assert.equal(await selected(), id)
+    const png = await page.locator('#garage-preview').evaluate((c) => {
+      const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+      if (!pixels.some((v, i) => i % 4 === 3 && v > 0)) throw Error('Blank vehicle sprite')
+      return c.toDataURL()
+    })
+    fingerprints.add(png)
+    ratings.add((await page.locator('[data-garage-stat] b').allTextContents()).join(','))
+    await page.keyboard.press('ArrowRight')
+  }
+  assert.equal(fingerprints.size, ids.length)
+  assert.equal(ratings.size, ids.length)
+  assert.equal(await selected(), 'ae86')
+  await page.keyboard.press('End')
+  assert.equal(await selected(), 'eg6')
+  await page.keyboard.press('Escape')
+  assert.equal(await mode(), 'home')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'start')
+  await page.keyboard.press('Space')
+  assert.equal(await selected(), 'ae86')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  assert.equal(await mode(), 'count')
+  assert.equal(await page.locator('#game').getAttribute('data-vehicle'), 'fc3s')
+  assert.deepEqual(errors, [])
+  await page.close()
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    const mobile = await browser.newPage({ viewport, isMobile: true, hasTouch: true, offline: true })
+    const failures = []
+    mobile.on('pageerror', (error) => failures.push(error.message))
+    await mobile.goto(url)
+    await mobile.locator('#start:enabled').tap()
+    await mobile.locator('.garage-car[data-vehicle="fd3s"]').tap()
+    assert.equal(await mobile.locator('.garage-car[aria-pressed="true"]').getAttribute('data-vehicle'), 'fd3s')
+    if (viewport.width === 390) await mobile.screenshot({ path: 'checks/garage-phone.png' })
+    await mobile.locator('#garage-start').tap()
+    await mobile.locator('#game[data-mode="count"][data-vehicle="fd3s"]').waitFor()
+    assert.deepEqual(failures, [])
+    await mobile.close()
+  }
+  console.log('Garage: six textured previews and stats, keyboard and phone, cancel and confirm, offline')
+} finally {
+  await browser.close()
+}

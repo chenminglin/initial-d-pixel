@@ -121,8 +121,22 @@ function rivalTime(bot, time) {
   return crossing(car, t)
 }
 
+// Arcade tuning multipliers, not real-world performance measurements. Keep the
+// default values at 1 so a Race without a selected vehicle drives as before.
+const BASE_PHYSICS = Object.freeze({ speed: 1, acceleration: 1, grip: 1, drift: 1 })
+function vehiclePhysics(input) {
+  if (!input || typeof input !== 'object') return BASE_PHYSICS
+  const spec = {}
+  for (const key of Object.keys(BASE_PHYSICS)) {
+    const value = input[key]
+    spec[key] = Number.isFinite(value) && value > 0 ? clamp(value, 0.8, 1.25) : 1
+  }
+  return Object.freeze(spec)
+}
+
 export class Race {
-  constructor() {
+  constructor(physics) {
+    this.physics = vehiclePhysics(physics)
     this.player = { ...opponent(), lane: -2.85 }
     this.pickup = null
     this.collected = 0
@@ -169,12 +183,13 @@ export class Race {
   press() {
     if (this.down || this.finish) return
     this.down = true
-    if (this.entry === null && this.turn && this.eta <= 1.35) this.entry = this.eta
+    if (this.entry === null && this.turn && this.eta <= 1.35 * this.physics.drift)
+      this.entry = this.eta
   }
   release() {
     this.down = false
     if (this.entry === null) return
-    const error = max(abs(this.entry), abs(this.eta))
+    const error = max(abs(this.entry), abs(this.eta)) / this.physics.drift
     const coverage = this.aligned / this.turn.length
     let grade = 'MISS'
     if (error <= 0.85 && coverage >= 0.18) grade = 'GOOD'
@@ -218,14 +233,15 @@ export class Race {
     const input = this.steer,
       slide = this.drifting
     const inBend = b ? clamp((p.s - b.start + 6) / 12) * clamp((b.end + 6 - p.s) / 12) : 0
-    const outward = dir * inBend * (4.8 + strength * 0.8)
-    const grip = slide ? 6 : 11
+    const { speed, acceleration, grip, drift } = this.physics
+    const outward = (dir * inBend * (4.8 + strength * 0.8)) / grip
+    const response = slide ? 6 * drift : 11 * grip
     const camber = (sweep(p.s + 1) - sweep(p.s - 1)) * 28 * clamp(p.speed / 46)
     let lateral = input * (slide ? 7 : 9) - outward - camber
     if (slide && input === dir) {
       lateral = mix(lateral, dir * 3.4 - p.lane * 1.6, inBend)
     }
-    this.vx = mix(this.vx, lateral * clamp(p.speed / 20), DT * grip)
+    this.vx = mix(this.vx, lateral * clamp(p.speed / 20), DT * response)
     const previousSide = p.lane < 0 ? -1 : 1
     const island = separation(p.s)
     p.lane += this.vx * DT * (p.flight > 0 ? 0.28 : 1)
@@ -248,7 +264,7 @@ export class Race {
         this.vx = -side * 5
       } else if (this.vx * side > 0) this.vx = 0
     }
-    if (this.turn && this.eta < -0.85) this.judge('MISS')
+    if (this.turn && this.eta < -0.85 * drift) this.judge('MISS')
     if (
       this.entry !== null &&
       slide &&
@@ -262,12 +278,14 @@ export class Race {
     const turning = dir === input && !!dir
     if (this.last && this.last.grade !== 'MISS') chase(p, this.bot.s - p.s)
     const targetSpeed =
-      46 +
+      46 * speed +
       3.1 * draft(this.bot.s - p.s, p.s) -
-      w * (4.5 + strength * 2.75 + (turning ? 0 : 4.5)) -
+      (w * (4.5 + strength * 2.75 + (turning ? 0 : 4.5))) / grip -
       (this.down && !turning ? 6 : 0) +
       (this.nitro > 0 ? 23 : p.pad > 0 ? 18 : this.boost > 0 ? 15 : 0)
-    p.speed += clamp((targetSpeed - p.speed) * 3.8, -23, this.nitro ? 48 : 25) * DT
+    const correction = targetSpeed - p.speed
+    const responseRate = correction > 0 ? 3.8 * acceleration : 3.8
+    p.speed += clamp(correction * responseRate, -23, (this.nitro ? 48 : 25) * acceleration) * DT
     p.s += p.speed * DT
     const pickup = pickups(p)
     if (pickup) {

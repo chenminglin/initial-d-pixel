@@ -33,10 +33,19 @@ function shell(img, w, h, zCount) {
       }
   return { points: new Float32Array(xyz), colors: new Uint32Array(colors) }
 }
+// Offsets from the 136 × 62 slice center. These match the generated axle arches.
+const axles = {
+  'vehicle-fc3s': [-42.5, 41.5, 24.5],
+  'vehicle-fd3s': [-42.5, 41.5, 25],
+  'vehicle-r32': [-42.5, 41.5, 25],
+  'vehicle-s13': [-43.5, 40.5, 22.5],
+  'vehicle-eg6': [-37.5, 35.5, 22.5],
+}
 export class Car {
-  constructor(art, name) {
+  constructor(art, name, wheelName = name) {
     this.body = shell(art[name], 136, 62, 46)
-    this.wheels = [0, 1, 2, 3].map((i) => shell(art[name + i], 21, 9, 21))
+    this.wheels = [0, 1, 2, 3].map((i) => shell(art[wheelName + i], 21, 9, 21))
+    this.axles = axles[name] || [-42.5, 41.5, 23.5]
     this.c = canvas(96, 96)
     this.frame = this.c.createImageData(96, 96)
     this.pixels = new Uint32Array(this.frame.data.buffer)
@@ -73,8 +82,9 @@ export class Car {
         }
       }
     }
-    for (const x of [-42.5, 41.5])
-      for (const y of [-23.5, 23.5]) stamp(wheel, x, y, angle - (x > 0 ? slip * 0.72 : 0), 0)
+    const [rear, front, track] = this.axles
+    for (const x of [rear, front])
+      for (const y of [-track, track]) stamp(wheel, x, y, angle - (x > 0 ? slip * 0.72 : 0), 0)
     stamp(this.body, 0, 0, angle, -slip * 0.13)
     for (let i = 97; i < 9119; i++) {
       if (depth[i] === -200) {

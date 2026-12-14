@@ -7,6 +7,8 @@ import { bindInputs } from './input.js'
 import { World } from './world.js'
 import { Sound } from './audio.js'
 import { Platform } from './platform.js'
+import { Garage } from './garage.js'
+import { DEFAULT_VEHICLE, VEHICLES, vehicleById } from './vehicles.js'
 
 const $ = (id) => document.getElementById(id)
 const game = $('game'),
@@ -25,6 +27,9 @@ let scene,
   acc = 0,
   clock = 0,
   slow = 0
+let garage,
+  garageReturn = 'home',
+  selectedVehicle = DEFAULT_VEHICLE
 let remaining = 0,
   view = -1,
   ready = false,
@@ -45,7 +50,7 @@ function resize() {
   if (!art) return
   const ratio = game.clientWidth / game.clientHeight
   if (!(ratio > 0 && isFinite(ratio))) return
-  const h = mode === 'home' || mode === 'help' ? 360 : Math.max(432, Math.ceil(213 / ratio))
+  const h = ['home', 'help', 'garage'].includes(mode) ? 360 : Math.max(432, Math.ceil(213 / ratio))
   const w = Math.max(1, Math.round(h * ratio))
   if (!scene || screen.width !== w || screen.height !== h) {
     screen.width = w
@@ -69,25 +74,44 @@ function request() {
     frame = requestAnimationFrame(loop)
 }
 function setMode(next) {
+  const before = mode
   mode = next
+  if (before === 'garage' && mode !== 'garage' && garage) garage.close()
   game.dataset.mode = mode
   show('home', mode === 'home' || mode === 'help')
-  show('race', !!race && mode !== 'home' && mode !== 'help' && mode !== 'finish')
+  show('race', !!race && (active() || mode === 'paused'))
   show('help', mode === 'home')
   show('pause', active())
   show('dialog', mode === 'help' || mode === 'paused' || mode === 'finish')
   show('report', mode === 'finish')
+  show('change-car', mode === 'finish')
   show('rules', mode === 'help')
   show('back', mode !== 'help')
   if (mode === 'home') recordText()
   resize()
   request()
 }
-function start() {
-  if (!ready) return
+function openGarage() {
+  if (!ready || !garage) return
+  garageReturn = mode === 'finish' ? 'finish' : 'home'
   stop()
+  setMode('garage')
+  garage.select(selectedVehicle.id, false, false)
+  garage.open()
+}
+function leaveGarage() {
+  setMode(garageReturn)
+  $(garageReturn === 'finish' ? 'change-car' : 'start').focus()
+}
+function start(vehicleId) {
+  if (!ready) return
+  const chosen = vehicleById(vehicleId)
+  if (chosen) selectedVehicle = chosen
+  stop()
+  world.setVehicle(selectedVehicle.id)
   world.reset()
-  race = new Race()
+  game.dataset.vehicle = selectedVehicle.id
+  race = new Race(selectedVehicle.physics)
   race.view = view
   remaining = 3
   lastJudged = null
@@ -118,13 +142,14 @@ function finish() {
   const best = race.finish < platform.best
   platform.record(race.finish)
   text('heading', win ? '冲线胜利！' : '惜败对手')
-  text('continue', '再来一局')
+  text('continue', '驾驶同一辆车再来一局')
   const report = $('report')
   report.textContent = ''
   const rankEl = document.createElement('strong')
   rankEl.textContent = rank
   report.appendChild(rankEl)
   const rows = [
+    ['本局用车', selectedVehicle.id.toUpperCase()],
     [best ? '完赛时间 · 新纪录' : '完赛时间', format(race.finish)],
     [win ? '领先' : '落后', Math.abs(delta).toFixed(2) + ' 秒'],
     ['完美漂移', race.perfect + ' / 18'],
@@ -303,10 +328,11 @@ const clearInputs = bindInputs($('control'), (input) => {
   }
 })
 window.addEventListener('keydown', (e) => {
+  if (mode === 'garage') return
   if (e.code === 'Space') {
     e.preventDefault()
     if (e.repeat) return
-    if (mode === 'home') start()
+    if (mode === 'home') openGarage()
     else if (mode === 'paused' || mode === 'finish') $('continue').click()
   }
   if (e.code === 'KeyV' && !e.repeat && (active() || mode === 'home')) switchView()
@@ -321,10 +347,11 @@ $('audio').addEventListener('click', () => {
   $('audio').setAttribute('aria-label', sound.muted ? '开启声音' : '静音')
 })
 $('start').addEventListener('click', () => {
-  if (ready) start()
+  if (ready) openGarage()
   else boot()
 })
 $('pause').addEventListener('click', pause)
+$('change-car').addEventListener('click', openGarage)
 $('help').addEventListener('click', () => {
   stop()
   text('heading', '漂移指南')
@@ -368,20 +395,20 @@ async function boot() {
     resize()
     request()
     const stacks = await images([
-      'sun',
-      'snow',
-      'sun0',
-      'sun1',
-      'sun2',
-      'sun3',
-      'snow0',
-      'snow1',
-      'snow2',
-      'snow3',
+      ...VEHICLES.map(({ id }) => 'vehicle-' + id),
+      'snow0', 'snow1', 'snow2', 'snow3',
     ])
     world = new World(stacks)
+    garage = new Garage({
+      vehicles: VEHICLES,
+      initialId: selectedVehicle.id,
+      preview: (id, angle) => world.previewVehicle(id, angle),
+      onSelect: () => {},
+      onStart: start,
+      onBack: leaveGarage,
+    })
     ready = true
-    span.textContent = '开始挑战'
+    span.textContent = '选车挑战'
   } catch (e) {
     console.error(e)
     span.textContent = '重新加载'
