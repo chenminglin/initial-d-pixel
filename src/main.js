@@ -1,21 +1,30 @@
 import { images, clamp } from './draw.js'
 import { grid } from './night.js'
-import { Race, DT, format, FINISH } from './race.js'
-import { zone, features, splits } from './course.js'
+import { Race, DT, format, raceDifficulty } from './race.js'
+import { COURSES, DEFAULT_COURSE, courseById } from './course.js'
 import { rewards } from './scenery.js'
 import { bindInputs } from './input.js'
 import { World } from './world.js'
 import { Sound } from './audio.js'
+import { mountAudioMixer } from './audio-mixer-ui.js'
 import { Platform } from './platform.js'
 import { Garage } from './garage.js'
-import { DEFAULT_VEHICLE, VEHICLES, vehicleById } from './vehicles.js'
+import { TuningGarage } from './tuning-garage.js'
+import { EquipmentShop } from './equipment-shop.js'
+import { newVehicleUnlocks, vehicleUnlocked } from './vehicle-unlocks.js'
+import { tuneVehicle } from './tuning.js'
+import { TuneStore } from './tune-storage.js'
+import { DriverHUD } from './driver-hud.js'
+import { DEFAULT_VEHICLE, VEHICLES, randomRivals, rivalVehicleFor, vehicleById } from './vehicles.js'
 
 const $ = (id) => document.getElementById(id)
 const game = $('game'),
   screen = $('world'),
   ctx = screen.getContext('2d', { alpha: false })
 const sound = new Sound(),
-  platform = new Platform(game)
+  platform = new Platform(game),
+  driverHud = new DriverHUD(),
+  tunes = new TuneStore()
 let scene,
   art,
   world,
@@ -29,7 +38,15 @@ let scene,
   slow = 0
 let garage,
   garageReturn = 'home',
-  selectedVehicle = DEFAULT_VEHICLE
+  selectedVehicle = DEFAULT_VEHICLE,
+  selectedRival = rivalVehicleFor(DEFAULT_VEHICLE.id),
+  selectedCourse = DEFAULT_COURSE,
+  selectedRaceMode = 'duel',
+  selectedDifficulty = 'normal',
+  activeTune,
+  raceVehicles = [],
+  markers = [],
+  lastRankOrder = ''
 let remaining = 0,
   view = -1,
   ready = false,
@@ -43,9 +60,27 @@ const show = (id, value) => {
 }
 const active = () => mode === 'playing' || mode === 'count'
 function recordText() {
-  text('best', isFinite(platform.best) ? '最佳纪录  ' + format(platform.best) : '')
+  const best = platform.bestFor(selectedCourse.id)
+  text('best', isFinite(best) ? selectedCourse.name + '纪录  ' + format(best) : '')
 }
-platform.init().then(recordText)
+const courseIds = COURSES.map(course => course.id)
+let mixSaveTimer
+const mixer = mountAudioMixer({
+  initial: tunes.audio,
+  onOpen: () => pause(),
+  onChange: (value) => {
+    tunes.setAudio(value)
+    sound.setLevels(tunes.audio)
+    clearTimeout(mixSaveTimer)
+    mixSaveTimer = setTimeout(() => { mixSaveTimer = undefined; tunes.persist() }, 140)
+  },
+})
+const storedSettings = platform.init(courseIds.concat(courseIds.map(id => id + '.tuned')))
+  .then(() => tunes.load(platform)).then(() => {
+    mixer.setValues(tunes.audio)
+    sound.setLevels(tunes.audio)
+    recordText()
+  })
 function resize() {
   if (!art) return
   const ratio = game.clientWidth / game.clientHeight
@@ -78,6 +113,7 @@ function setMode(next) {
   mode = next
   if (before === 'garage' && mode !== 'garage' && garage) garage.close()
   game.dataset.mode = mode
+  driverHud.setMode(mode)
   show('home', mode === 'home' || mode === 'help')
   show('race', !!race && (active() || mode === 'paused'))
   show('help', mode === 'home')
@@ -96,29 +132,60 @@ function openGarage() {
   garageReturn = mode === 'finish' ? 'finish' : 'home'
   stop()
   setMode('garage')
-  garage.select(selectedVehicle.id, false, false)
+  garage.setMatch(selectedVehicle.id, selectedRival.id, selectedRaceMode, selectedCourse.id)
   garage.open()
 }
 function leaveGarage() {
   setMode(garageReturn)
   $(garageReturn === 'finish' ? 'change-car' : 'start').focus()
 }
-function start(vehicleId) {
+function start(vehicleId, rivalId = selectedRival.id, raceMode = selectedRaceMode, courseId = selectedCourse.id, difficulty = selectedDifficulty) {
   if (!ready) return
   const chosen = vehicleById(vehicleId)
-  if (chosen) selectedVehicle = chosen
+  if (chosen && vehicleUnlocked(chosen.id, tunes.progress)) selectedVehicle = chosen
+  if (!vehicleUnlocked(selectedVehicle.id, tunes.progress)) selectedVehicle = DEFAULT_VEHICLE
+  selectedCourse = courseById(courseId) || selectedCourse
+  selectedRaceMode = raceMode === 'group' ? 'group' : 'duel'
+  const group = selectedRaceMode === 'group'
+  selectedDifficulty = raceDifficulty(difficulty)
+  selectedRival = rivalVehicleFor(selectedVehicle.id, group ? selectedRival.id : rivalId)
+  const opponents = group ? randomRivals(selectedVehicle.id) : [selectedRival]
+  activeTune = tuneVehicle(selectedVehicle, tunes.get(selectedVehicle.id))
+  raceVehicles = [selectedVehicle, ...opponents]
+  lastRankOrder = ''
   stop()
-  world.setVehicle(selectedVehicle.id)
+  world.setCourse(selectedCourse)
+  world.setVehicle(selectedVehicle.id, opponents.map((vehicle) => vehicle.id), activeTune.visual)
+  driverHud.setDrivers(selectedVehicle, group ? null : selectedRival)
   world.reset()
   game.dataset.vehicle = selectedVehicle.id
-  race = new Race(selectedVehicle.physics)
+  game.dataset.tuning = activeTune.performanceModified ? 'modified' : 'stock'
+  game.dataset.course = selectedCourse.id
+  game.dataset.difficulty = selectedDifficulty
+  game.dataset.raceMode = selectedRaceMode
+  game.dataset.rivalVehicle = group ? '' : selectedRival.id
+  game.dataset.rivalVehicles = opponents.map((vehicle) => vehicle.id).join(',')
+  race = new Race(activeTune.physics, group ? opponents.map((vehicle) => vehicle.physics) : selectedRival.physics, selectedCourse, selectedDifficulty)
+  for (const marker of markers.slice(1)) marker.remove()
+  markers = [$('rival')]
+  for (let i = 1; i < opponents.length; i++) {
+    const marker = document.createElement('i')
+    marker.className = 'rival-progress'
+    marker.setAttribute('aria-hidden', 'true')
+    $('rival').parentNode.appendChild(marker)
+    markers.push(marker)
+  }
+  markers.forEach((marker, i) => {
+    marker.style.background = group ? opponents[i].accent : ''
+  })
   race.view = view
   remaining = 3
   lastJudged = null
   clearInputs()
   slow = 0
+  sound.configure(selectedVehicle.id, activeTune.sound)
   sound.start()
-  sound.tone(523)
+  sound.countdown(false)
   setMode('count')
   hud()
 }
@@ -128,87 +195,134 @@ function pause() {
   stop()
   clearInputs()
   sound.stop()
-  // Retain the corner entry, but never carry a held key across a pause.
-  race.down = false
+  // Preserve distance already scored in the bend but don't bank held drift input across a pause.
+  race.cancelDrift()
   text('heading', '比赛暂停')
   text('continue', '继续比赛')
   setMode('paused')
 }
 function finish() {
+  if (mode !== 'playing') return
   stop()
   clearInputs()
-  const { win, delta, rank } = race.report()
+  const { win, delta, rank, place } = race.report()
+  const group = selectedRaceMode === 'group'
+  const { id: courseId, name: courseName, bends } = race.course
+  const before = tunes.progress
+  const { reward, newUnlocks } = tunes.settle({
+    finish: race.finish, place, mode: selectedRaceMode, difficulty: race.difficulty,
+    course: courseId, perfect: race.perfect, hits: race.hits,
+  })
   sound.finish(win)
-  const best = race.finish < platform.best
-  platform.record(race.finish)
-  text('heading', win ? '冲线胜利！' : '惜败对手')
-  text('continue', '驾驶同一辆车再来一局')
+  const tuned = activeTune.performanceModified
+  const scoreKey = tuned ? courseId + '.tuned' : courseId
+  const recordLabel = courseName + (tuned ? '改装纪录' : '纪录')
+  const best = race.finish < platform.bestFor(scoreKey)
+  platform.record(race.finish, scoreKey)
+  text('heading', group ? win ? '四车赛夺冠！' : '四车赛 · 第 ' + place + ' 名' : win ? '冲线胜利！' : '惜败对手')
+  text('continue', group ? '随机对手，再跑一局' : '同一对阵再来一局')
+  text('change-car', group ? '返回车库' : '调整对阵')
   const report = $('report')
   report.textContent = ''
   const rankEl = document.createElement('strong')
-  rankEl.textContent = rank
+  rankEl.textContent = group ? place + ' / ' + raceVehicles.length : rank
   report.appendChild(rankEl)
-  const rows = [
-    ['本局用车', selectedVehicle.id.toUpperCase()],
+  const rows = group ? [
+    ...race.standings().map((row) => [
+      '#' + row.rank + ' ' + (row.index === 0 ? '你 · ' : '') + raceVehicles[row.index].driver,
+      (row.projected ? '预计 ' : '') + format(row.finish),
+    ]),
+    ['完美漂移', race.perfect + ' / ' + bends.length],
+    [recordLabel, format(platform.bestFor(scoreKey))],
+  ] : [
+    ['本局对阵', selectedVehicle.shortName + ' vs ' + selectedRival.shortName],
     [best ? '完赛时间 · 新纪录' : '完赛时间', format(race.finish)],
     [win ? '领先' : '落后', Math.abs(delta).toFixed(2) + ' 秒'],
-    ['完美漂移', race.perfect + ' / 18'],
+    ['完美漂移', race.perfect + ' / ' + bends.length],
     ['最高连击', race.longest + ' ×'],
-    ['最佳纪录', format(platform.best)],
+    [recordLabel, format(platform.bestFor(scoreKey))],
   ]
-  for (const [label, value] of rows) {
+  for (const [i, [label, value]] of rows.entries()) {
     const p = document.createElement('p'),
       b = document.createElement('b')
     p.textContent = label
+    if (i === (group ? 0 : 1)) p.className = 'race-highlight'
+    if (i === rows.length - 1) p.className = 'race-record'
     b.textContent = value
     p.appendChild(b)
     report.appendChild(p)
   }
+  const rewards = document.createElement('p')
+  rewards.className = 'shop-reward'
+  rewards.textContent = '比赛奖励'
+  const amount = document.createElement('b')
+  amount.textContent = '+' + reward + ' CR'
+  rewards.appendChild(amount)
+  report.insertBefore(rewards, report.children[1] || null)
+  if (newUnlocks.length) {
+    const unlock = document.createElement('p')
+    unlock.className = 'shop-unlocks'
+    unlock.textContent = '商店上新：' + newUnlocks.map(item => item.name).join('、')
+    report.insertBefore(unlock, rewards.nextSibling)
+  }
+  const newCars = newVehicleUnlocks(before, tunes.progress)
+  if (newCars.length) {
+    const unlock = document.createElement('p')
+    unlock.className = 'shop-unlocks car-unlocks'
+    unlock.textContent = '已解锁车辆：' + newCars.map(car => car.shortName).join('、')
+    report.insertBefore(unlock, rewards.nextSibling)
+  }
+  driverHud.results(win, group ? place : 0)
   setMode('finish')
 }
 function hud() {
-  const r = race,
-    s = r.player.s,
-    diff = r.bot.s - s
+  const r = race, s = r.player.s, group = selectedRaceMode === 'group'
+  const { finish, zone, features, splits, bends } = r.course
+  const bots = r.bots || [r.bot]
+  const standings = group ? r.standings() : null
+  const playerRank = standings && standings.find(row => row.index === 0).rank
+  const targetRow = standings && standings.find(row => row.index !== 0)
+  const target = targetRow ? bots[targetRow.index - 1] : r.bot
+  const diff = Math.min(finish, target.s) - Math.min(finish, s)
+  if (group) {
+    const order = standings.map(row => row.index).join(',')
+    if (order !== lastRankOrder) {
+      driverHud.setStandings(standings.map(row => ({
+        key: row.index, rank: row.rank, player: row.index === 0, vehicle: raceVehicles[row.index],
+      })))
+      lastRankOrder = order
+    }
+  }
+  driverHud.update(r, mode)
   text('speed', Math.round(r.player.speed * 3.6))
-  text('stage', zone(s).name + ' · ' + Math.min(18, r.index + 1) + '/18')
+  text('stage', zone(s).name + ' · ' + Math.min(bends.length, r.index + 1) + '/' + bends.length)
   text(
     'gap',
-    Math.abs(diff) < 0.2
+    (group ? '第 ' + playerRank + '/' + raceVehicles.length + ' · ' : '') +
+    (Math.abs(diff) < 0.2
       ? '并驾齐驱'
-      : (diff > 0 ? '落后 ' : '领先 ') + Math.abs(diff).toFixed(1) + ' m',
+      : (diff > 0 ? '落后 ' : '领先 ') + Math.abs(diff).toFixed(1) + ' m') +
+      (!group && r.bot.drifting ? ' · 对手漂移' : ''),
   )
   text('timer', format(r.time))
-  $('fill').style.width = clamp(s / FINISH) * 100 + '%'
-  $('rival').style.left = clamp(r.bot.s / FINISH) * 100 + '%'
+  $('fill').style.width = clamp(s / finish) * 100 + '%'
+  markers.forEach((marker, i) => {
+    marker.style.left = clamp(bots[i].s / finish) * 100 + '%'
+  })
   const turn = r.turn,
     eta = r.eta,
-    drift = r.entry !== null
-  show('call', !!turn && (eta < 1.75 || drift || r.down))
+    inTurn = r.inScoredTurn
+  show('call', !!turn && (eta < 1.75 || inTurn))
   if (turn) {
-    const now = eta <= 0.24,
-      dir = turn.dir * view
-    $('call').className = now ? 'now' : ''
+    const dir = turn.dir * view
+    $('call').className = inTurn ? 'now' : ''
     const direction = dir < 0 ? 'left' : 'right'
     if ($('call').dataset.dir !== direction) $('call').dataset.dir = direction
-    text('turn', dir < 0 ? '◀ 向左' : '向右 ▶')
-    text(
-      'guide',
-      drift
-        ? !r.down
-          ? '继续漂移'
-          : now
-            ? '松开！'
-            : r.steer === turn.dir
-              ? '保持漂移'
-              : '按住方向'
-        : r.down
-          ? '先松开'
-          : now
-            ? '漂移！'
-            : '准备入弯',
-    )
-    $('bar').firstChild.style.transform = 'scaleX(' + clamp(1 - eta / (drift ? 3.3 : 1.75)) + ')'
+    if ($('call').dataset.icon !== direction) $('call').dataset.icon = direction
+    text('turn', dir < 0 ? '左弯' : '右弯')
+    text('guide', r.drifting ? '漂移中' : inTurn ? '方向＋漂移' : '前方弯道')
+    const progress = inTurn ? (s - turn.start) / turn.length : clamp(1 - eta / 1.75)
+    $('bar').firstChild.style.transform = 'scaleX(' + clamp(progress) + ')'
   }
   const feature = features[r.player.cursor]
   if ($('call').hidden && feature && feature.s - s < 115 && s > 0) {
@@ -216,7 +330,8 @@ function hud() {
     const side = feature.side * view
     show('call', true)
     $('call').className = 'feature'
-    text('turn', fork ? '分岔' : side < 0 ? '◀ 左侧' : side > 0 ? '右侧 ▶' : '前方')
+    $('call').dataset.icon = fork || !side ? '' : side < 0 ? 'left' : 'right'
+    text('turn', fork ? '分岔' : side < 0 ? '左侧' : side > 0 ? '右侧' : '前方')
     text(
       'guide',
       fork
@@ -239,31 +354,47 @@ function hud() {
     'charge',
     r.nitro > 0 ? '喷射中' : r.charge >= 1 ? '氮气喷射' : '氮气 ' + Math.floor(r.charge * 100) + '%',
   )
-  text('drift', drift && eta <= 0.24 ? '松开' : '漂移')
+  text('drift', r.drifting ? '漂移中' : '漂移')
   const result = r.last && r.time - r.last.time < 1.15
   const countdown = remaining > 0 || r.time < 0.8
-  $('signal').className = countdown ? 'count' : ''
-  text('signal', countdown ? (remaining > 0 ? Math.ceil(remaining) : 'GO!') : result ? r.last.grade : '')
-  $('signal').style.color = result && r.last.grade === 'MISS' ? '#ff706a' : '#ffdc4b'
-  text('combo', result ? (r.combo > 1 ? r.combo + ' COMBO' : r.last.hint) : '')
+  const signal = $('signal')
+  const count = Math.ceil(remaining)
+  let feedback = countdown
+    ? count > 0 ? (count % 2 ? 'count-odd' : 'count-even') : 'go'
+    : result ? r.last.grade === 'PERFECT' ? 'perfect' : 'drift' : ''
+  let cue = countdown ? (count > 0 ? count : 'GO!') : result ? r.last.grade : ''
+  let cueColor = result && r.last.grade === 'MISS' ? '#ff706a' : '#ffdc4b'
+  let combo = result ? (r.combo > 1 ? r.combo + ' COMBO' : r.last.hint) : ''
   if (!countdown && r.impact > 0.36) {
-    text('signal', '擦墙！')
-    text('combo', '转向回正')
-    $('signal').style.color = '#ff8560'
+    feedback = 'impact'
+    cue = '擦墙！'
+    combo = '转向回正'
+    cueColor = '#ff8560'
   } else if (!countdown && r.nitro > 0 && !result) {
-    text('signal', 'NITRO')
-    $('signal').style.color = '#65faff'
+    feedback = 'boost'
+    cue = 'NITRO'
+    cueColor = '#65faff'
+  } else if (!countdown && !result && r.lastDrift && r.time - r.lastDrift.time < 0.65) {
+    feedback = 'boost'
+    cue = '漂移小喷'
+    cueColor = '#65faff'
   }
   if (!countdown && r.impact < 0.36 && r.pickup && r.time - r.pickup.time < 0.78) {
     const reward = rewards[r.pickup.kind]
-    text('signal', reward.name)
-    text('combo', '')
-    $('signal').style.color = reward.edge
+    feedback = 'pickup'
+    cue = reward.name
+    combo = ''
+    cueColor = reward.edge
     if (!r.pickup.played) {
-      sound.tone(r.pickup.kind === 'jump' ? 340 : 660, 0.35, 0.06, 'triangle', 0, 1180)
+      sound.pickup(r.pickup.kind)
       r.pickup.played = true
     }
   }
+  signal.classList.toggle('count', countdown)
+  if (signal.dataset.feedback !== feedback) signal.dataset.feedback = feedback
+  if (signal.style.getPropertyValue('--cue-color') !== cueColor) signal.style.setProperty('--cue-color', cueColor)
+  text('signal', cue)
+  text('combo', combo)
   if (r.last !== lastJudged) {
     lastJudged = r.last
     const f = r.last.grade === 'MISS' ? 125 : r.last.grade === 'PERFECT' ? 988 : 659
@@ -292,7 +423,7 @@ function loop(t) {
       if (mode === 'count') {
         const n = Math.ceil(remaining)
         remaining = Math.max(0, remaining - DT)
-        if (Math.ceil(remaining) !== n) sound.tone(remaining ? 523 : 1046, remaining ? 0.15 : 0.4)
+        if (Math.ceil(remaining) !== n) sound.countdown(!remaining)
         if (!remaining) setMode('playing')
       } else race.tick()
     }
@@ -306,7 +437,7 @@ function loop(t) {
 function switchView() {
   view *= -1
   game.dataset.view = view < 0 ? 'down' : 'up'
-  text('view', view < 0 ? '↓ 向下' : '↑ 向上')
+  text('view-label', view < 0 ? '向下' : '向上')
   if (race) {
     race.view = view
     race.steer *= -1
@@ -319,14 +450,17 @@ $('view').addEventListener('click', switchView)
 const clearInputs = bindInputs($('control'), (input) => {
   if (!race || !active()) return
   race.steer = input.steer * view
-  if (input.cancel) return
+  if (input.cancel) {
+    race.cancelDrift()
+    return
+  }
+  if (input.drift && !race.down) race.press()
+  if (!input.drift && race.down) race.release()
   if (mode === 'playing') {
-    if (input.drift && !race.down) race.press()
-    if (!input.drift && race.down) race.release()
     if (input.spray) race.spray()
     hud()
   }
-})
+}, active)
 window.addEventListener('keydown', (e) => {
   if (mode === 'garage') return
   if (e.code === 'Space') {
@@ -373,9 +507,18 @@ $('back').addEventListener('click', () => {
   setMode('home')
 })
 window.addEventListener('resize', resize)
-window.addEventListener('blur', pause)
-function hide() {
+window.addEventListener('blur', () => {
   pause()
+  sound.stopAudition()
+})
+function hide() {
+  if (mixSaveTimer !== undefined) {
+    clearTimeout(mixSaveTimer)
+    mixSaveTimer = undefined
+    tunes.persist()
+  }
+  pause()
+  sound.stopAudition()
   stop()
   sound.stop()
 }
@@ -399,14 +542,34 @@ async function boot() {
       'snow0', 'snow1', 'snow2', 'snow3',
     ])
     world = new World(stacks)
+    const workshop = new TuningGarage({
+      preview: (id, angle, visual) => world.previewVehicle(id, angle, visual),
+      audition: (vehicle, parts) => sound.audition(vehicle.id, parts),
+      stopAudition: () => sound.stopAudition(),
+      ownsEquipment: id => tunes.progress.owned.includes(id),
+      onSave: async (id, tune) => {
+        const saved = await Promise.race([tunes.save(id, tune), new Promise(resolve => setTimeout(() => resolve(false), 700))])
+        if (garage.step === 'tuning' && garage.match?.player === id && workshop.pending === tune) garage.returnFromTune()
+        return saved
+      },
+    })
     garage = new Garage({
       vehicles: VEHICLES,
+      courses: COURSES,
       initialId: selectedVehicle.id,
-      preview: (id, angle) => world.previewVehicle(id, angle),
+      initialRivalId: selectedRival.id,
+      initialCourseId: selectedCourse.id,
+      preview: (id, angle, player) => world.previewVehicle(id, angle,
+        player ? tuneVehicle(vehicleById(id), tunes.get(id)).visual : undefined),
+      workshop,
+      equipmentShop: new EquipmentShop({ getProgress: () => tunes.progress, onBuy: id => tunes.buy(id) }),
+      getTune: id => tunes.get(id),
+      getProgress: () => tunes.progress,
       onSelect: () => {},
       onStart: start,
       onBack: leaveGarage,
     })
+    await Promise.race([storedSettings, new Promise(resolve => setTimeout(resolve, 850))])
     ready = true
     span.textContent = '选车挑战'
   } catch (e) {

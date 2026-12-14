@@ -1,3 +1,4 @@
+import { driftDriver } from './drive-strategy.js'
 import test from 'node:test'
 import {
   GRID,
@@ -13,20 +14,13 @@ import {
 import assert from 'node:assert/strict'
 import { Race, FINISH, DT, road, bends, format } from '../src/race.js'
 
-function run(error, hold = false) {
+function run(start, hold = false, end = 1, useNitro = false) {
   const r = new Race()
+  const drive = driftDriver(start, end, useNitro)
   let passed = false
   if (hold) r.press()
   while (!r.finish) {
-    if (!hold && r.eta <= error) {
-      if (!r.down) {
-        r.steer = r.turn.dir
-        r.press()
-      } else {
-        r.steer = 0
-        r.release()
-      }
-    }
+    if (!hold) drive(r)
     r.tick()
     assert.ok(r.time < 160)
     if (r.player.s > r.bot.s) passed = true
@@ -46,31 +40,32 @@ test('18 scored turns, varied terrain and a continuous road', () => {
     assert.ok(Math.abs(b.h - a.h) < 0.04)
   }
 })
-test('entry and release are judged independently; worse timing counts', () => {
-  for (const [a, b, expected] of [
-    [0.1, 0.08, 'PERFECT'],
-    [-0.11, 0.4, 'GREAT'],
-    [0.65, -0.13, 'GOOD'],
-    [0.9, 0, 'MISS'],
-    [0, -0.9, 'MISS'],
+test('turns are graded for free-slide coverage, not entry and release timestamps', () => {
+  for (const [start, end, expected] of [
+    [-0.18, 1.12, 'PERFECT'],
+    [0, 0.82, 'PERFECT'],
+    [0.28, 0.9, 'GREAT'],
+    [0.51, 0.83, 'GOOD'],
+    [0.72, 0.81, 'MISS'],
   ]) {
     const r = new Race()
-    while (r.eta > a) r.tick()
-    r.steer = r.turn.dir
-    r.press()
-    while (r.index === 0 && r.eta > b) r.tick()
-    r.release()
+    const drive = driftDriver(start, end)
+    while (r.index === 0) {
+      r.player.lane = 0 // isolate coverage; wall contact is exercised separately
+      drive(r)
+      r.tick()
+    }
     assert.equal(r.last.grade, expected)
     assert.equal(r.index, 1)
   }
 })
-test('18 perfect drifts overtake the rival; final state and time are stable', () => {
-  const { r, passed } = run(0)
+test('18 perfect drifts and timely nitro overtake the rival; finish stays stable', () => {
+  const { r, passed } = run(0, false, 1, true)
   assert.equal(r.perfect, 18)
   assert.equal(r.longest, 18)
   assert.ok(passed && r.report().win)
   assert.equal(r.report().rank, 'S')
-  assert.ok(r.finish > 104 && r.finish < 111)
+  assert.ok(r.finish > 95 && r.finish < 112)
   const t = r.time
   r.tick()
   assert.equal(t, r.time)
@@ -78,17 +73,17 @@ test('18 perfect drifts overtake the rival; final state and time are stable', ()
   assert.equal(format(121.128), '02:01.12')
 })
 test('normal pace is about two minutes; sustained press and idle both lose', () => {
-  const { r } = run(0.34)
-  assert.ok(r.finish > 105 && r.finish < 120)
+  const { r } = run(0.12, false, 0.81)
+  assert.ok(r.finish > 95 && r.finish < 125)
   assert.equal(r.report().rank, 'A')
   for (const hold of [true, false]) {
-    const { r } = run(-Infinity, hold)
+    const { r } = run(Infinity, hold)
     assert.ok(!r.report().win && r.report().delta < 0)
     assert.equal(r.perfect, 0)
     assert.equal(r.index, 18)
   }
 })
-test('a held drift expires once, does not start the next drift', () => {
+test('holding without steering does not score either turn or trigger a boost', () => {
   const r = new Race()
   while (r.eta > 0) r.tick()
   r.press()
@@ -128,7 +123,7 @@ test('holding drift without steering cannot score and a wrong turn hits the rail
     while (r.eta > 0) r.tick()
     r.steer = steer
     r.press()
-    while (r.eta > 0) r.tick()
+    while (r.index === 0) r.tick()
     r.release()
     assert.equal(r.last.grade, 'MISS')
     assert.equal(r.charge, 0)
@@ -140,16 +135,9 @@ test('two clean drifts charge nitro and it is faster than the automatic mini boo
   r.spray()
   assert.equal(r.nitro, 0)
   let cruise = 0
-  while (r.index < 2) {
-    if (r.eta <= 0) {
-      if (!r.down) {
-        r.steer = r.turn.dir
-        r.press()
-      } else {
-        r.release()
-        r.steer = 0
-      }
-    }
+  const steer = driftDriver()
+  while (r.index < 2 || r.down) {
+    steer(r)
     r.tick()
     cruise = Math.max(cruise, r.player.speed)
   }

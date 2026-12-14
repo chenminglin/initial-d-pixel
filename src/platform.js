@@ -6,14 +6,16 @@ function version(options) {
     : 0
 }
 const key = 'akina.best.v2'
+const recordKey = (courseId) => courseId === 'akina' ? key : key + '.' + courseId
 export class Platform {
   constructor(element) {
     this.el = element
     this.best = Infinity
+    this.courseBests = new Map()
     this.version = 0
     this.query = 0
   }
-  async init() {
+  async init(courseIds = ['akina']) {
     const x = window.xhs
     if (!x || !x.miniTool) return
     const sdk = (this.sdk = x.miniTool)
@@ -22,9 +24,12 @@ export class Platform {
       if (!this.version && sdk.getLaunchOptions) this.version = version(await sdk.getLaunchOptions())
       this.layout()
       if (this.version >= 9460 && sdk.getStorage) {
-        const result = await sdk.getStorage({ key })
-        const old = result.data && JSON.parse(result.data)
-        if (Number.isFinite(old) && old > 0) this.best = Math.min(this.best, old)
+        await Promise.all(courseIds.map(async (id) => {
+          try {
+            const result = await sdk.getStorage({ key: recordKey(id) })
+            this.remember(result.data && JSON.parse(result.data), id)
+          } catch (_) {}
+        }))
       }
     } catch (e) {
       /* Continue with the session record only. */
@@ -50,12 +55,21 @@ export class Platform {
       /* CSS safe-area insets remain active. */
     }
   }
-  async record(value) {
-    if (value >= this.best) return
-    this.best = value
+  bestFor(courseId = 'akina') {
+    return courseId === 'akina' ? this.best : (this.courseBests.get(courseId) || Infinity)
+  }
+  remember(value, courseId) {
+    if (!Number.isFinite(value) || value <= 0 || value >= this.bestFor(courseId)) return false
+    if (courseId === 'akina') this.best = value
+    else this.courseBests.set(courseId, value)
+    return true
+  }
+  async record(value, courseId = 'akina') {
+    if (!this.remember(value, courseId)) return
+    const storageKey = recordKey(courseId)
     if (this.version < 9460 || !this.sdk.setStorage) return
     try {
-      const res = await this.sdk.setStorage({ key, data: JSON.stringify(value) })
+      const res = await this.sdk.setStorage({ key: storageKey, data: JSON.stringify(value) })
       if (!res || res.errMsg !== 'setStorage:ok') console.warn('成绩仅保留在本次游戏中')
     } catch (e) {
       console.warn('本次成绩未持久化')

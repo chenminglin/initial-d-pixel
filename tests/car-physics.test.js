@@ -1,3 +1,4 @@
+import { driftDriver } from './drive-strategy.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bends, DT, FINISH, Race } from '../src/race.js'
@@ -73,18 +74,17 @@ test('grip reduces outward loss and preserves speed through a corner at an equal
   assert.ok(responsive.vx > standard.vx)
 })
 
-test('drift adjusts timing tolerance, not straight speed', () => {
-  const grade = (drift) => {
+test('the drift tune affects stability and the minimum clean slide, not straight cruise', () => {
+  const charge = (drift) => {
     const race = new Race({ drift })
-    race.player.s = race.turn.end
-    race.entry = 0.31
-    race.aligned = race.turn.length * 0.85
+    race.press()
+    race.slideTime = 0.315
     race.release()
-    return race.last.grade
+    return race.charge
   }
-  assert.equal(grade(0.92), 'GREAT')
-  assert.equal(grade(1), 'GREAT')
-  assert.equal(grade(1.12), 'PERFECT')
+  assert.equal(charge(0.92), 0)
+  assert.equal(charge(1), 0)
+  assert.ok(charge(1.12) > 0)
   const loose = straight({ drift: 1.12 })
   assert.equal(advanceOnStraight(loose, 80), advanceOnStraight(straight(), 80))
 })
@@ -102,20 +102,13 @@ test('simulated clean drifts can win on balanced variants without changing rival
     const race = new Race(setup)
     race.tick()
     assert.deepEqual(race.bot, baseline.bot)
+    const drive = driftDriver(0, 1, true)
     for (let frame = 1; frame < 145 / DT && !race.finish; frame++) {
-      if (race.eta <= 0) {
-        if (race.down) {
-          race.steer = 0
-          race.release()
-        } else {
-          race.steer = race.turn.dir
-          race.press()
-        }
-      }
+      drive(race)
       race.tick()
     }
     assert.ok(race.player.s >= FINISH)
-    assert.ok(race.finish > 95 && race.finish < 116)
+    assert.ok(race.finish > 88 && race.finish < 116)
     assert.equal(race.report().rank, 'S')
     assert.equal(race.perfect, bends.length)
     finishes.add(race.finish)

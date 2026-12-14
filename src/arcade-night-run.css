@@ -1,0 +1,162 @@
+/* Night Run feedback. Preserve native controls, layout geometry and hitboxes. */
+#game {
+  --run-gold: #ffd35f;
+  --run-blue: #8ceaf9;
+  --run-dark: #0a1421;
+  --run-rule: #4b6577;
+}
+#game[data-mode='home'] #home::before {
+  background:
+    linear-gradient(0deg,#050b17 0%,#080e1cbc 13%,transparent 44%),
+    linear-gradient(180deg,#060d1bd9,transparent 44%),
+    linear-gradient(115deg,#0a162742,transparent 48%,#0a182573);
+}
+#home .home-start-top i {
+  background: repeating-linear-gradient(115deg,#8ceafa65 0 5px,transparent 5px 10px);
+}
+#home #start,
+#garage .garage-footer .garage-start,
+#garage #tune-save {
+  background-image:
+    repeating-linear-gradient(115deg,transparent 0 8px,#461d2326 8px 12px) right bottom / 55px 10px no-repeat,
+    linear-gradient(109deg,#ffedaa,#ffd05d 42%,#f8ad35);
+}
+#home #start:not(:disabled):active,
+#garage .garage-start:not(:disabled):active {
+  box-shadow: inset 0 0 0 2px #372722, inset 0 3px #9b5a2cb0;
+  filter: brightness(.94);
+}
+
+#garage {
+  --ink: var(--run-dark);
+  --rule: var(--run-rule);
+  background:
+    radial-gradient(ellipse at 14% 65%,#57402232,transparent 55%),
+    radial-gradient(ellipse at 77% 0%,#1d56645c,transparent 66%),
+    repeating-linear-gradient(124deg,#b5d7ef08 0 1px,transparent 1px 12px),
+    #0a1421;
+}
+#garage .garage-header {
+  background: linear-gradient(110deg,#112638d1,#0a1623df 55%,#0e2333d9);
+  box-shadow: 0 6px 16px #050a1180;
+}
+#garage .garage-steps [aria-current='step'] b {
+  background: var(--run-gold);
+  box-shadow: inset -2px -2px #b27829, 0 0 8px #ffd35f45;
+}
+#garage .garage-modes button,
+#garage [data-course] {
+  --face: linear-gradient(124deg,#203c50,#0d1b29 62%);
+}
+#garage .garage-modes button[aria-pressed='true'],
+#garage [data-course][aria-pressed='true'] {
+  --face:
+    linear-gradient(111deg,#263847 0%,#172b3d 58%,#202b35 58%,#101e2a 100%);
+  background: var(--route);
+}
+#garage [data-course][aria-pressed='true'] .course-line {
+  stroke-width: 5;
+  filter: drop-shadow(0 0 4px var(--route));
+}
+#garage .garage-stage {
+  background:
+    linear-gradient(90deg,transparent 49%,#b7edfc27 50%,transparent 51%) center / 23px 100%,
+    radial-gradient(ellipse at 50% 45%,#337489b5,transparent 65%),
+    linear-gradient(#0a182a 50%,#122842 50%,#0a1622);
+}
+#garage .garage-detail {
+  background: linear-gradient(122deg,#193247,#101e2e 55%,#091623);
+}
+#garage .garage-car[aria-pressed='true'] {
+  background: linear-gradient(116deg,#254c5c,#142c3b 68%,#31434b);
+}
+#garage .garage-car[data-locked='true'] { opacity: 1; }
+#garage :is(.garage-difficulty-options,.garage-match,.tune-switch,.shop-categories,#shop-slots)
+  button[aria-pressed='true'] {
+  background-image: repeating-linear-gradient(115deg,transparent 0 10px,#fff9db0c 10px 12px),
+    linear-gradient(108deg,#353126,#162d3a 74%);
+}
+#garage #shop-slots button[aria-pressed='true'],
+#garage #tune-listen[aria-pressed='true'] {
+  background-image: repeating-linear-gradient(115deg,transparent 0 10px,#baf6ff0e 10px 12px),
+    linear-gradient(108deg,#104759,#142935 74%);
+}
+#garage [data-equipment] {
+  background: linear-gradient(122deg,#193548,#0b1927 57%,#101c28);
+  border-color: #49667a;
+}
+#garage [data-status='locked'] {
+  background: linear-gradient(122deg,#172532,#0d1925 80%);
+  border-color: #374e60;
+}
+#garage .shop-balance {
+  padding: 3px 8px;
+  background: #0a1621;
+  box-shadow: inset 2px 0 var(--run-gold), inset 0 -1px #92764d;
+}
+#garage #shop-message[data-feedback='purchased'] {
+  color: #b7faed;
+  border-color: #69d9bf;
+  background: linear-gradient(90deg,#174d49a0,transparent 82%);
+  padding-inline: 7px;
+}
+
+#race #fill {
+  background: linear-gradient(90deg,#329bbd,var(--run-blue));
+}
+#race #nitro i {
+  background: repeating-linear-gradient(115deg,#3aafc9 0 6px,#1d718d 6px 8px);
+}
+#race #nitro.full i, #race #nitro.active i {
+  background: repeating-linear-gradient(115deg,#a1f8ff 0 7px,#53c8e6 7px 9px);
+}
+#race #nitro.active span { color: #071421; }
+#race #signal[data-feedback]:not(:empty) {
+  color: var(--cue-color, #ffdc4b);
+  font-style: italic;
+  -webkit-text-stroke: .25px currentColor;
+  text-shadow: 0 3px #071322, 2px 4px #08121f, 0 0 10px #020711;
+}
+#race #signal[data-feedback='boost'],
+#race #signal[data-feedback='perfect'],
+#race #signal[data-feedback='go'] {
+  text-shadow: 0 3px #071322, 2px 4px #08121f, 3px 0 9px #a0deff59;
+}
+#audio-mixer input:active {
+  background:
+    linear-gradient(90deg,var(--accent) var(--level),#28425d var(--level)) center / 100% 7px no-repeat,
+    repeating-linear-gradient(115deg,transparent 0 9px,#87d6eb30 9px 12px) center / 100% 15px no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #garage [data-garage-step]:not([hidden]) { animation: run-panel-in 180ms ease-out both; }
+  #garage .garage-modes button[aria-pressed='true']::after,
+  #garage [data-course][aria-pressed='true']::after { animation: run-route-mark 230ms steps(5,end) both; }
+  #garage :is(.garage-difficulty-options,.garage-match,.tune-switch,.shop-categories,#shop-slots)
+    button[aria-pressed='true'] { animation: run-select 300ms cubic-bezier(.15,.7,.4,1) both; }
+  #garage #shop-message[data-feedback='purchased'] { animation: run-credit 380ms ease-out both; }
+  #race #nitro.full, #race #nitro.active { animation: run-ready 410ms ease-out; }
+  #race #nitro.active { animation-name: run-boost; }
+  #race #signal[data-feedback]:not(:empty) { animation: run-hit-a 200ms steps(5,end) both; }
+  #race #signal[data-feedback='count-even'],
+  #race #signal[data-feedback='go'],
+  #race #signal[data-feedback='boost'] { animation-name: run-hit-b; }
+  #game[data-mode='finish'] #dialog:not([hidden]) .panel { animation: run-panel-in 260ms ease-out both; }
+}
+@keyframes run-panel-in {
+  from { opacity: .72; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes run-route-mark {
+  from { opacity: .42; transform: translateX(8px) skew(-30deg); }
+  to { opacity: 1; transform: translateX(0) skew(-30deg); }
+}
+@keyframes run-select {
+  from { background-position: 26px 0, 0 0; }
+  to { background-position: 0 0, 0 0; }
+}
+@keyframes run-credit { from { box-shadow: inset 0 2px #b8ffe8; } to { box-shadow: inset 0 0 transparent; } }
+@keyframes run-ready { 0% { filter: brightness(1.24); } 100% { filter: none; } }
+@keyframes run-boost { 0% { filter: brightness(1.18); } 100% { filter: none; } }
+@keyframes run-hit-a { from { scale: .94; opacity: .72; } to { scale: 1; opacity: 1; } }
+@keyframes run-hit-b { from { scale: 1.10; opacity: .78; } to { scale: 1; opacity: 1; } }

@@ -1,8 +1,7 @@
 import { Car } from './cars.js'
-import { DEFAULT_VEHICLE, VEHICLES } from './vehicles.js'
-import { road, FINISH, bends } from './race.js'
-import { zone, sweep, separation, laneAt, jumpHeight } from './course.js'
-import { scenery, terrain, pads, routeMap } from './scenery.js'
+import { DEFAULT_VEHICLE, VEHICLES, rivalVehicleFor } from './vehicles.js'
+import { DEFAULT_COURSE, jumpHeight } from './course.js'
+import { scenery, terrain, pads, routeMap, courseLook } from './scenery.js'
 import {
   canvas,
   max,
@@ -28,18 +27,19 @@ const treeSet = [
   ['#050b20', '#0a1836', '#0f2e4b', '#214067'],
   ['#060e25', '#0b2532', '#104151', '#266475'],
 ]
-function trees() {
+function trees(palettes = treeSet) {
   return Array.from({ length: 9 }, (_, i) => {
     const c = canvas(56, 104),
       rng = random(153 + i)
-    pine(c, 28, 100, 96, treeSet[i % 3], rng)
+    pine(c, 28, 100, 96, palettes[i % 3], rng)
     return c.canvas
   })
 }
 function place(p, dx, dy = 0) {
   return { h: p.h, x: p.x + dx * cos(p.h) - dy * sin(p.h), y: p.y + dx * sin(p.h) + dy * cos(p.h) }
 }
-function pose(car) {
+function pose(car, course) {
+  const { road, laneAt } = course
   const p = road(car.s, laneAt(car.s, car.lane))
   p.h += car.slip
   return p
@@ -50,19 +50,26 @@ function pool(r, g, b) {
   return c.canvas
 }
 export class World {
-  constructor(art) {
+  constructor(art, course = DEFAULT_COURSE) {
     this.carArt = art
     this.garageModels = new Map()
     this.setVehicle(DEFAULT_VEHICLE.id)
-    this.trees = trees()
-    this.scenery = scenery()
-    this.glows = [pool(255, 146, 34), pool(255, 14, 40), pool(156, 212, 255)]
+    this.glows = [pool(255, 146, 34), pool(255, 14, 40), pool(156, 212, 255), pool(158, 52, 255), pool(70, 180, 255)]
     this.low = false
     this.reset()
+    this.setCourse(course)
+  }
+  setCourse(course) {
+    if (this.course === course) return
+    this.course = course
+    this.look = courseLook(course.id)
+    this.trees = trees(this.look.trees)
+    this.scenery = scenery(this.look)
+    const { road, separation, zone, bends, laneAt, finish } = course
     // Place scenery at fixed track coordinates so it stays attached during yaw.
     this.rows = []
-    const rand = random(12466)
-    for (let s = -160; s < FINISH + 164; s += 2) {
+    const rand = random(this.look.seed)
+    for (let s = -160; s < finish + 164; s += 2) {
       const center = { ...road(s), spread: separation(s) },
         kind = zone(s).type,
         b = bends.find((t) => s >= t.start && s <= t.end)
@@ -89,6 +96,9 @@ export class World {
                 size: 5 + rand() * 6,
               })
             }
+          if (course.id === 'myogi' && (kind === 'cliff' || kind === 'forest') && s % 22 === 0)
+            props.push({ ...place(center, 0, side * (15 + rand() * 18 + center.spread)),
+              type: 'rock', idx: floor(rand() * 3), size: 7 + rand() * 7 })
           if ((s + side * 14) % 56 === 0)
             props.push({ ...place(center, 0, side * (7.2 + center.spread)), type: 'lamp', side })
           if (b && side === -b.dir && s % 8 === 0)
@@ -99,18 +109,29 @@ export class World {
       this.rows.push({ s, center, marks, props, kind, inside: kind === 'tunnel' })
     }
   }
-  modelFor(id) {
+  modelFor(id, visual) {
     const key = VEHICLES.some((car) => car.id === id) ? id : DEFAULT_VEHICLE.id
+    if (visual) {
+      const parts = [visual.paint, visual.wheels, visual.body, visual.tip, visual.decal, visual.lights]
+      if (parts.some(part => part && part !== 'stock')) {
+        // Keep just one tuned preview. Active races hold their own reference.
+        const signature = JSON.stringify([key, ...parts])
+        if (this.tuned?.signature !== signature)
+          this.tuned = { signature, model: new Car(this.carArt, 'vehicle-' + key, 'snow', visual) }
+        return this.tuned.model
+      }
+    }
     if (!this.garageModels.has(key)) {
       this.garageModels.set(key, new Car(this.carArt, 'vehicle-' + key, 'snow'))
     }
     return this.garageModels.get(key)
   }
-  setVehicle(id) {
-    this.models = [this.modelFor(id), this.modelFor(id === 'fd3s' ? 'fc3s' : 'fd3s')]
+  setVehicle(id, rivalId, visual) {
+    const opponents = Array.isArray(rivalId) ? rivalId : [rivalVehicleFor(id, rivalId).id]
+    this.models = [this.modelFor(id, visual), ...opponents.map((key) => this.modelFor(key))]
   }
-  previewVehicle(id, angle) {
-    return this.modelFor(id).render(angle, 0, 0, 0)
+  previewVehicle(id, angle, visual) {
+    return this.modelFor(id, visual).render(angle, 0, 0, 0)
   }
   reset() {
     this.skids = []
@@ -119,9 +140,14 @@ export class World {
     this.lastEmit = -1
   }
   draw(c, race) {
+    this.setCourse(race.course || DEFAULT_COURSE)
+    const { road, sweep, separation, zone, finish } = this.course
+    const look = this.look
     const glows = this.glows,
       { player, bot, time } = race,
       s = player.s
+    const opponents = race.bots || [bot]
+    const lead = opponents.reduce((front, car) => car.s > front.s ? car : front, bot)
     const origin = road(s),
       front = road(s + 26),
       behind = road(s - 9)
@@ -143,7 +169,7 @@ export class World {
     // When leading, leave space for the trailing car above the thumb prompt.
     const cx = w / 2 - view * player.lane * zoom * 0.18 + sin(time * 104) * shock * 3,
       cy =
-        h * (view < 0 ? 0.34 + 0.065 * clamp((s - bot.s) / 9) : 0.615 - 0.09 * clamp((s - bot.s) / 9)) +
+        h * (view < 0 ? 0.34 + 0.065 * clamp((s - lead.s) / 9) : 0.615 - 0.09 * clamp((s - lead.s) / 9)) +
         cos(time * 71) * shock * 2
     function screen(p, z = 0) {
       const x = p.x - origin.x,
@@ -158,7 +184,7 @@ export class World {
       c.globalCompositeOperation = 'source-over'
     }
     const dark = zone(s).type === 'tunnel'
-    rect(c, dark ? '#0a1023' : '#0a2133', 0, 0, w, h)
+    rect(c, dark ? look.tunnel : look.ground, 0, 0, w, h)
     const objects = [],
       poles = [],
       rows = []
@@ -171,13 +197,13 @@ export class World {
       for (const obj of row.props) {
         const [u, v] = screen(obj)
         if (u < -36 || u > w + 36 || v < -12 || v > h + zoom * 10) continue
-        if (obj.type === 'pine' || obj.type === 'maple' || obj.type === 'town') {
+        if (obj.type === 'pine' || obj.type === 'maple' || obj.type === 'town' || obj.type === 'rock') {
           if (this.low && obj.idx % 2) continue
           objects.push({ obj, x: u, y: v })
         } else poles.push({ obj, x: u, y: v })
       }
     }
-    terrain(c, rows, screen, place, time, zoom)
+    terrain(c, rows, screen, place, time, zoom, this.course, look)
     objects.sort((a, b) => a.y - b.y)
     for (const { obj, x, y } of objects) {
       const size = obj.size * zoom
@@ -230,22 +256,15 @@ export class World {
       if (x < -zoom * 9 || x > w + zoom * 9 || y < -zoom * 9 || y > h + zoom * 9) continue
       const b = this.rows[(row.s + 160) / 2 + 1].center
       visible.push({ row, a, b })
-      strip(a, b, -7.3, 7.3, row.inside ? '#1f2534' : row.kind === 'lake' ? '#27758a' : '#51536a')
+      strip(a, b, -7.3, 7.3, row.inside ? '#1f2534' : row.kind === 'lake' ? '#27758a' : look.shoulder)
     }
     for (const { row, a, b } of visible) {
-      const asphalt = {
-        tunnel: '#171b2b',
-        lake: '#233851',
-        maple: '#3b3044',
-        town: '#25253e',
-        cliff: '#2b3244',
-      }
-      strip(a, b, -6.3, 6.3, asphalt[row.kind] || '#2a3249')
+      strip(a, b, -6.3, 6.3, look.asphalt[row.kind] || look.asphalt.forest)
       for (const p of row.marks) {
         const [x, y] = screen(p)
         rect(c, '#111b305e', x, y, 2, 1)
       }
-      strip(a, b, -0.11, 0.11, '#d29446')
+      strip(a, b, -0.11, 0.11, look.stripe)
       for (const side of [-1, 1]) {
         strip(a, b, side * 5.78, side * 5.94, '#a5b2bd')
         if (a.spread > 0.05 || b.spread > 0.05)
@@ -258,14 +277,14 @@ export class World {
             side * 6.24,
             row.kind === 'lake' ? '#65dcf9' : row.s % 8 < 4 ? '#f469dd' : '#6b70ff',
           )
-        if (row.kind === 'cliff' && row.s % 4 === 0) strip(a, b, side * 5.96, side * 6.5, '#dd404b')
+        if (row.kind === 'cliff' && row.s % 4 === 0) strip(a, b, side * 5.96, side * 6.5, look.cliffMarker)
         if (row.s === -8 || row.s === -6 || row.s === -4) {
           for (const k of [-1, 1])
             strip(a, b, side * 2.85 + k * 1.52, side * 2.85 + k * 1.52 + 0.12, '#d2d8e3')
         }
         if (row.s % 8 === 0) strip(a, b, side * 5.28, side * 5.5, '#607186')
       }
-      if (row.s === FINISH || row.s === 0) {
+      if ((row.s <= finish && row.s + 2 > finish) || row.s === 0) {
         for (let j = -8; j < 8; j++)
           for (let k = 0; k < 2; k++) {
             strip(
@@ -300,7 +319,7 @@ export class World {
         }
       }
     }
-    pads(c, s, screen, strip, time)
+    pads(c, s, screen, strip, time, this.course)
     for (const { x, y, obj } of poles) {
       if (obj.type === 'lamp') {
         const z = (obj.inside ? 2.4 : 4) * zoom
@@ -328,24 +347,17 @@ export class World {
           )
       }
     }
-    const active = race.turn
-    if (active && race.eta < 1.5 && race.eta > 0) {
-      const dist = race.entry !== null ? active.end : active.start
-      const gate = road(dist)
-      for (let i = -5; i < 6; i++) {
-        const p = place(gate, 0, i)
-        strip(p, place(p, 0.42), -0.36, 0.36, race.entry !== null ? '#77f6ff' : '#ffcc32')
-      }
-    }
-    const vehicles = [player, bot].map((car, i) => ({ car, i, p: pose(car) }))
+    const vehicles = [player, ...opponents].map((car, i) => ({ car, i, p: pose(car, this.course) }))
     if (time - this.lastEmit > 0.029) {
       this.lastEmit = time
-      for (const { car, p } of vehicles) {
+      for (const { car, p, i } of vehicles) {
+        const drifting = i ? car.drifting : abs(car.slip) > 0.2
         for (const side of [-1, 1]) {
           const pos = place(p, -1.42, side * 0.82)
-          if (!car.flight && abs(car.slip) > 0.2) {
-            this.skids.push({ pos, end: place(pos, -car.speed * 0.038), t: time })
-            if (!this.low || side === 1) this.smoke.push({ pos, t: time, side })
+          if (!car.flight && drifting) {
+            const trail = i ? { ...pos, h: p.h - car.slip } : pos
+            this.skids.push({ pos, end: place(trail, -car.speed * 0.038), t: time })
+            if (!this.low || side === 1) this.smoke.push({ pos, t: time, side, rival: !!i })
           }
           if (car.speed > 2)
             this.tail.push({ pos: place(p, -2.14, side * 0.51), z: jumpHeight(car), t: time })
@@ -364,18 +376,20 @@ export class World {
       const lift = jumpHeight(car)
       const [x, y] = screen(p, lift)
       if (x < -50 || x > w + 50 || y < -60 || y > h + 60) continue
+      const lights = this.models[i].lights
+      const beam = lights === 'warm' ? '#ffba5521' : lights === 'ice' ? '#67d9ff21' : '#e2f6ff21'
       const yaw = p.h - heading - PI / 2,
         size = zoom * (5.45 + lift * 0.27)
       for (const side of [-1, 1]) {
         const start = place(p, 1.93, side * 0.63)
         poly(
           c,
-          '#e2f6ff21',
+          beam,
           ...screen(start),
           ...screen(place(start, 10, -2)),
           ...screen(place(start, 10, 2)),
         )
-        lamp(...screen(place(start, 3)), zoom * 5, 2, 0.35, 0.8)
+        lamp(...screen(place(start, 3)), zoom * 5, lights === 'warm' ? 0 : lights === 'ice' ? 4 : 2, 0.35, 0.8)
       }
       poly(
         c,
@@ -385,7 +399,10 @@ export class World {
         ...screen(place(p, 2.25, 1.1)),
         ...screen(place(p, 2.25, -1)),
       )
-      const thrust = i ? clamp(bot.pad * 3) : jet
+      if (lights === 'neon' && !lift)
+        for (const side of [-1, 1])
+          lamp(...screen(place(p, 0, side * .95)), zoom * 2.45, 3, .65, .7)
+      const thrust = i ? clamp(car.pad * 3) : jet
       if (thrust > 0) {
         const flame = (!i && race.nitro > 0 ? 4.6 : 2.7) * thrust * (1 + 0.15 * sin(time * 54))
         for (const side of [-1, 1]) {
@@ -410,8 +427,10 @@ export class World {
       c.drawImage(body, round(x - size * 0.49), round(y - size * 0.55), round(size), round(size))
       for (const side of [-1, 1]) {
         const [tx, ty] = screen(place(p, -2.14, 0.54 * side), 0.58 + lift)
-        lamp(tx, ty, zoom * 0.82, 1, 0.91)
-        rect(c, '#ff957b', tx - 1, ty, 3, 1)
+        const braking = i && car.braking
+        lamp(tx, ty, zoom * (braking ? 1.42 : 0.82), 1, braking ? 1.0 : 0.72)
+        rect(c, braking ? '#ff6a61' : lights === 'redtail' ? '#ff1845' : '#ff957b',
+          tx - 1, ty, 3, braking || lights === 'redtail' ? 2 : 1)
       }
       if (!i && shock > 0) {
         const side = Math.sign(car.lane)
@@ -429,7 +448,7 @@ export class World {
     for (const particle of this.smoke) {
       const a = clamp((time - particle.t) / 0.86),
         [x, y] = screen(particle.pos, a * 0.87)
-      c.globalAlpha = (1 - a) * 0.37
+      c.globalAlpha = (1 - a) * (particle.rival ? 0.47 : 0.37)
       disc(c, '#daeaf9', x + a * particle.side * 5, y, round(zoom * (0.24 + a * 0.78)))
     }
     // Speed streaks leave a clear central corridor for reading the road.
@@ -451,6 +470,6 @@ export class World {
       }
     }
     c.globalAlpha = 1
-    routeMap(c, s, heading, view, w, h, player.lane)
+    routeMap(c, s, heading, view, w, h, player.lane, this.course)
   }
 }
